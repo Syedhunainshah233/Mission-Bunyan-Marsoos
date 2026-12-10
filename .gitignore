@@ -1,0 +1,13 @@
+.godot/
+App/
+build/
+_dev/
+_signing_key/
+*.pem
+*.keystore
+*.jks
+*.apk
+*.aab
+*.exe
+models/
+sounds/
