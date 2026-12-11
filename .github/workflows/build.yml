@@ -69,12 +69,18 @@ jobs:
           EOT
 
       - name: Import project
+        timeout-minutes: 10
         run: ~/godot/godot --headless --path . --import || true
 
       - name: Android build template
-        run: ~/godot/godot --headless --path . --install-android-build-template
+        run: |
+          mkdir -p android/build
+          unzip -q -o ~/.local/share/godot/export_templates/${GODOT_VERSION}.stable/android_source.zip -d android/build
+          echo "${GODOT_VERSION}.stable" > android/.build_version
+          touch android/build/.gdignore
 
       - name: Export
+        timeout-minutes: 30
         run: |
           mkdir -p build
           ~/godot/godot --headless --path . --export-release "Android AAB" build/Mission-Bunyan-Marsoos.aab
