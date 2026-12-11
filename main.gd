@@ -317,11 +317,14 @@ func _build_player():
 	cam.add_child(flash_light)
 
 func _build_audio():
+	# the sounds folder can be empty or missing (no sound files added yet): then the game is just silent
 	var dir := DirAccess.open("res://sounds")
-	for f in dir.get_files():
-		var n := f.trim_suffix(".import")
-		if n.ends_with(".wav") and not sounds.has(n.get_basename()):
-			sounds[n.get_basename()] = load("res://sounds/" + n)
+	if dir:
+		for f in dir.get_files():
+			var n := f.trim_suffix(".import").trim_suffix(".remap")
+			if (n.ends_with(".wav") or n.ends_with(".ogg") or n.ends_with(".mp3")) and not sounds.has(n.get_basename()):
+				var res = load("res://sounds/" + n)
+				if res: sounds[n.get_basename()] = res
 	snd_shot = AudioStreamPlayer.new(); snd_shot.max_polyphony = 12; add_child(snd_shot)
 	snd_loop = AudioStreamPlayer.new(); add_child(snd_loop)
 	snd_reload = AudioStreamPlayer.new(); snd_reload.max_polyphony = 4; add_child(snd_reload)
