@@ -1,405 +1,299 @@
 {
- "AK47": {
-  "name": "AK-47",
-  "model": "100_01_1",
-  "damage": 0.3,
-  "rpm": 650,
-  "clip": 32,
-  "burst": 32,
-  "reload": 2,
-  "spread_min": 5,
-  "spread_max": 10,
-  "pellets": 1,
-  "range": 300,
-  "zoom": -1,
-  "shot": "ak47_loop",
-  "loop": true,
-  "reload_sounds": [
-   "ak47_reload_1",
-   "ak47_reload_2",
-   "ak47_reload_3"
-  ],
-  "parts": [
-   "100_01_1",
-   "100_02_1",
-   "100_03_1"
-  ],
-  "muzzle": [
-   -0.0006748650339432061,
-   -0.014386098831892014,
-   -0.710392951965332
-  ],
-  "flash": "1000_01_1"
- },
- "M16A2": {
-  "name": "M16 A2",
-  "model": "108_01_1",
-  "damage": 0.3,
-  "rpm": 500,
-  "clip": 20,
-  "burst": 20,
-  "reload": 2,
-  "spread_min": 3,
-  "spread_max": 10,
-  "pellets": 1,
-  "range": 300,
-  "zoom": -1,
-  "shot": "m16_loop",
-  "loop": true,
-  "reload_sounds": [
-   "m16_reload_1",
-   "m16_reload_2",
-   "m16_reload_3"
-  ],
-  "parts": [
-   "108_01_1",
-   "108_02_1"
-  ],
-  "muzzle": [
-   -0.0006936599966138601,
-   -0.002163969911634922,
-   -0.5145339965820312
-  ],
-  "flash": "1007_01_1"
- },
- "MINIMI": {
-  "name": "Minimi",
-  "model": "107_01_1",
-  "damage": 0.45,
-  "rpm": 800,
-  "clip": 100,
-  "burst": 100,
-  "reload": 2,
-  "spread_min": 10,
-  "spread_max": 25,
-  "pellets": 1,
-  "range": 500,
-  "zoom": -1,
-  "shot": "minimi_loop",
-  "loop": true,
-  "reload_sounds": [
-   "minimi_reload_1",
-   "minimi_reload_2"
-  ],
-  "parts": [
-   "107_01_1",
-   "107_03_1"
-  ],
-  "muzzle": [
-   0.00036022497806698084,
-   0.029520198702812195,
-   -0.618183970451355
-  ],
-  "flash": "1007_01_1"
- },
- "MP5SD": {
-  "name": "MP5 SD",
-  "model": "103_01_1",
-  "damage": 0.2,
-  "rpm": 700,
-  "clip": 32,
-  "burst": 32,
-  "reload": 1.8,
-  "spread_min": 3,
-  "spread_max": 10,
-  "pellets": 1,
-  "range": 100,
-  "zoom": 60,
-  "shot": "mp5sd_loop",
-  "loop": true,
-  "reload_sounds": [
-   "mp5_reload_1",
-   "mp5_reload_2",
-   "mp5_reload_3",
-   "mp5_reload_4",
-   "mp5_reload_5"
-  ],
-  "parts": [
-   "103_01_1",
-   "103_02_1",
-   "103_03_1"
-  ],
-  "muzzle": null,
-  "flash": null
- },
- "UZI": {
-  "name": "Uzi",
-  "model": "111_01_1",
-  "damage": 0.35,
-  "rpm": 680,
-  "clip": 32,
-  "burst": 32,
-  "reload": 2,
-  "spread_min": 20,
-  "spread_max": 25,
-  "pellets": 1,
-  "range": 60,
-  "zoom": -1,
-  "shot": "uzi_loop",
-  "loop": true,
-  "reload_sounds": [
-   "uzi_reload_1",
-   "uzi_reload_2",
-   "uzi_reload_3"
-  ],
-  "parts": [
-   "111_01_1",
-   "111_02_1",
-   "111_03_1"
-  ],
-  "muzzle": [
-   -0.0008307769894599915,
-   -2.659319761733059e-05,
-   -0.3099049925804138
-  ],
-  "flash": "1005_01_1"
- },
- "UZIX2": {
-  "name": "Uzi x 2",
-  "model": "111_04_1",
-  "damage": 0.25,
-  "rpm": 1200,
-  "clip": 64,
-  "burst": 64,
-  "reload": 2,
-  "spread_min": 30,
-  "spread_max": 35,
-  "pellets": 1,
-  "range": 60,
-  "zoom": -1,
-  "shot": "uzix2_loop",
-  "loop": true,
-  "reload_sounds": [
-   "uzix2_reload_1"
-  ],
-  "parts": [
-   "111_04_1",
-   "111_05_1"
-  ],
-  "muzzle": [
-   -0.0008307769894599915,
-   -2.659319761733059e-05,
-   -0.3099049925804138
-  ],
-  "flash": "1005_01_1"
- },
- "SPAS12": {
-  "name": "SPAS-12",
-  "model": "109_01_1",
-  "damage": 0.25,
-  "rpm": 40,
-  "clip": 7,
-  "burst": 1,
-  "reload": 2,
-  "spread_min": 40,
-  "spread_max": 40,
-  "pellets": 30,
-  "range": 50,
-  "zoom": -1,
-  "shot": "spas12_shot_1",
-  "loop": false,
-  "reload_sounds": [
-   "spas12_reload_1",
-   "spas12_bulins_1",
-   "spas12_bulins_2",
-   "spas12_bulins_3",
-   "spas12_bulins_4",
-   "spas12_reload_2"
-  ],
-  "parts": [
-   "109_01_1",
-   "109_02_1",
-   "109_03_1"
-  ],
-  "muzzle": [
-   -0.0007776749553158879,
-   0.01673709973692894,
-   -0.7719239592552185
-  ],
-  "flash": "1008_01_1"
- },
- "JACKHAMMER": {
-  "name": "Jackhammer",
-  "model": "125_01_1",
-  "damage": 0.35,
-  "rpm": 190,
-  "clip": 12,
-  "burst": 12,
-  "reload": 2,
-  "spread_min": 40,
-  "spread_max": 40,
-  "pellets": 30,
-  "range": 50,
-  "zoom": -1,
-  "shot": "jackh_loop",
-  "loop": true,
-  "reload_sounds": [
-   "jackh_reload_1",
-   "jackh_reload_2",
-   "jackh_reload_3",
-   "jackh_reload_4"
-  ],
-  "parts": [
-   "125_01_1",
-   "125_02_1"
-  ],
-  "muzzle": [
-   -0.0005919499672017992,
-   0.02259170077741146,
-   -0.4889639914035797
-  ],
-  "flash": "1008_01_1"
- },
- "DRAGUNOV": {
-  "name": "Dragunov",
-  "model": "105_01_1",
-  "damage": 1,
-  "rpm": 50,
-  "clip": 10,
-  "burst": 1,
-  "reload": 2,
-  "spread_min": 0,
-  "spread_max": 0,
-  "pellets": 1,
-  "range": 1000,
-  "zoom": 5,
-  "shot": "svddrag_shot_1",
-  "loop": false,
-  "reload_sounds": [
-   "dragu_reload_1",
-   "dragu_reload_2"
-  ],
-  "parts": [
-   "105_01_1",
-   "105_02_1"
-  ],
-  "muzzle": null,
-  "flash": null
- },
- "GLOCK": {
-  "name": "Glock 17",
-  "model": "117_01_1",
-  "damage": 0.2,
+ "P9": {
+  "name": "P-9 Pistol",
+  "model": "p9",
+  "damage": 0.22,
   "rpm": 400,
-  "clip": 17,
+  "clip": 15,
   "burst": 1,
-  "reload": 2,
-  "spread_min": 5,
-  "spread_max": 5,
-  "pellets": 1,
-  "range": 60,
-  "zoom": -1,
-  "shot": "glock_shot_1",
-  "loop": false,
-  "reload_sounds": [
-   "glock_reload_1",
-   "glock_reload_2",
-   "glock_reload_3"
-  ],
-  "parts": [
-   "117_01_1",
-   "117_02_1",
-   "117_03_1"
-  ],
-  "muzzle": [
-   0.000690694956574589,
-   0.018352199345827103,
-   -0.13401299715042114
-  ],
-  "flash": "1005_01_1"
- },
- "DESERTEAGLE": {
-  "name": "Desert Eagle",
-  "model": "106_01_1",
-  "damage": 0.5,
-  "rpm": 250,
-  "clip": 9,
-  "burst": 1,
-  "reload": 2,
-  "spread_min": 5,
-  "spread_max": 5,
+  "reload": 1.6,
+  "spread_min": 8,
+  "spread_max": 16,
   "pellets": 1,
   "range": 80,
   "zoom": -1,
-  "shot": "deagle_shot_1",
+  "shot": "shot_p9",
   "loop": false,
   "reload_sounds": [
-   "glock_reload_1",
-   "glock_reload_2",
-   "glock_reload_3"
-  ],
-  "parts": [
-   "106_01_1",
-   "106_02_1",
-   "106_03_1"
+   "mag_out",
+   "mag_in",
+   "slide"
   ],
   "muzzle": [
-   -0.0023050298914313316,
-   0.020223701372742653,
-   -0.13876000046730042
+   0.0,
+   0.06,
+   -0.144
   ],
-  "flash": "1005_01_1"
+  "flash": "yes",
+  "kind": "pistol",
+  "semi": true,
+  "silent": false
  },
- "COLT": {
-  "name": "Colt Anaconda",
-  "model": "101_01_1",
-  "damage": 0.5,
-  "rpm": 60,
-  "clip": 6,
+ "SHER50": {
+  "name": "Sher .50",
+  "model": "sher50",
+  "damage": 0.55,
+  "rpm": 220,
+  "clip": 7,
   "burst": 1,
-  "reload": 2,
-  "spread_min": 0,
-  "spread_max": 0,
+  "reload": 1.9,
+  "spread_min": 7,
+  "spread_max": 15,
   "pellets": 1,
   "range": 100,
   "zoom": -1,
-  "shot": "colt_shot_1",
+  "shot": "shot_sher50",
   "loop": false,
   "reload_sounds": [
-   "colt_reload_1",
-   "colt_reload_2",
-   "colt_reload_3",
-   "colt_reload_4",
-   "colt_reload_5",
-   "colt_reload_6",
-   "colt_reload_7"
-  ],
-  "parts": [
-   "101_01_1",
-   "101_05_1",
-   "101_04_1"
+   "mag_out",
+   "mag_in",
+   "slide"
   ],
   "muzzle": [
-   -0.0007772939279675484,
-   0.046110399067401886,
-   -0.22296199202537537
+   0.0,
+   0.066,
+   -0.194
   ],
-  "flash": "1005_01_1"
+  "flash": "yes",
+  "kind": "pistol",
+  "semi": true,
+  "silent": false
  },
- "LAW80": {
-  "name": "LAW 80",
-  "model": "110_01_1",
-  "damage": 5,
+ "SHAHEEN": {
+  "name": "Shaheen SMG",
+  "model": "shaheen",
+  "damage": 0.2,
+  "rpm": 800,
+  "clip": 30,
+  "burst": 30,
+  "reload": 2.0,
+  "spread_min": 10,
+  "spread_max": 20,
+  "pellets": 1,
+  "range": 120,
+  "zoom": -1,
+  "shot": "shot_shaheen",
+  "loop": false,
+  "reload_sounds": [
+   "mag_out",
+   "mag_in",
+   "bolt"
+  ],
+  "muzzle": [
+   0.0,
+   0.04,
+   -0.37
+  ],
+  "flash": "yes",
+  "kind": "smg",
+  "semi": false,
+  "silent": false
+ },
+ "KHAMOSH": {
+  "name": "Khamosh SD",
+  "model": "khamosh",
+  "damage": 0.2,
+  "rpm": 700,
+  "clip": 30,
+  "burst": 30,
+  "reload": 2.1,
+  "spread_min": 8,
+  "spread_max": 16,
+  "pellets": 1,
+  "range": 120,
+  "zoom": -1,
+  "shot": "shot_khamosh",
+  "loop": false,
+  "reload_sounds": [
+   "mag_out",
+   "mag_in",
+   "bolt"
+  ],
+  "muzzle": [
+   0.0,
+   0.04,
+   -0.63
+  ],
+  "flash": null,
+  "kind": "smg",
+  "semi": false,
+  "silent": true
+ },
+ "JAWAN": {
+  "name": "Jawan AR",
+  "model": "jawan",
+  "damage": 0.3,
+  "rpm": 650,
+  "clip": 30,
+  "burst": 30,
+  "reload": 2.3,
+  "spread_min": 6,
+  "spread_max": 13,
+  "pellets": 1,
+  "range": 300,
+  "zoom": -1,
+  "shot": "shot_jawan",
+  "loop": false,
+  "reload_sounds": [
+   "mag_out",
+   "mag_in",
+   "bolt"
+  ],
+  "muzzle": [
+   0.0,
+   0.04,
+   -0.665
+  ],
+  "flash": "yes",
+  "kind": "rifle",
+  "semi": false,
+  "silent": false
+ },
+ "FATEH": {
+  "name": "Fateh BR",
+  "model": "fateh",
+  "damage": 0.4,
+  "rpm": 550,
+  "clip": 20,
+  "burst": 20,
+  "reload": 2.4,
+  "spread_min": 5,
+  "spread_max": 11,
+  "pellets": 1,
+  "range": 350,
+  "zoom": -1,
+  "shot": "shot_fateh",
+  "loop": false,
+  "reload_sounds": [
+   "mag_out",
+   "mag_in",
+   "bolt"
+  ],
+  "muzzle": [
+   0.0,
+   0.04,
+   -0.785
+  ],
+  "flash": "yes",
+  "kind": "rifle",
+  "semi": false,
+  "silent": false
+ },
+ "TOOFAN": {
+  "name": "Toofan LMG",
+  "model": "toofan",
+  "damage": 0.32,
+  "rpm": 750,
+  "clip": 100,
+  "burst": 100,
+  "reload": 4.0,
+  "spread_min": 8,
+  "spread_max": 16,
+  "pellets": 1,
+  "range": 350,
+  "zoom": -1,
+  "shot": "shot_toofan",
+  "loop": false,
+  "reload_sounds": [
+   "mag_out",
+   "mag_in",
+   "bolt"
+  ],
+  "muzzle": [
+   0.0,
+   0.036,
+   -0.925
+  ],
+  "flash": "yes",
+  "kind": "lmg",
+  "semi": false,
+  "silent": false
+ },
+ "GHAZI": {
+  "name": "Ghazi 12G",
+  "model": "ghazi",
+  "damage": 0.12,
+  "rpm": 70,
+  "clip": 8,
+  "burst": 1,
+  "reload": 3.2,
+  "spread_min": 40,
+  "spread_max": 40,
+  "pellets": 9,
+  "range": 40,
+  "zoom": -1,
+  "shot": "shot_ghazi",
+  "loop": false,
+  "reload_sounds": [
+   "shell_in",
+   "pump"
+  ],
+  "muzzle": [
+   0.0,
+   0.05,
+   -0.705
+  ],
+  "flash": "yes",
+  "kind": "shotgun",
+  "semi": true,
+  "silent": false
+ },
+ "NISHANA": {
+  "name": "Nishana SR",
+  "model": "nishana",
+  "damage": 1.0,
+  "rpm": 45,
+  "clip": 10,
+  "burst": 1,
+  "reload": 2.8,
+  "spread_min": 1,
+  "spread_max": 20,
+  "pellets": 1,
+  "range": 600,
+  "zoom": 8,
+  "shot": "shot_nishana",
+  "loop": false,
+  "reload_sounds": [
+   "mag_out",
+   "mag_in",
+   "bolt"
+  ],
+  "muzzle": [
+   0.0,
+   0.046,
+   -0.885
+  ],
+  "flash": "yes",
+  "kind": "sniper",
+  "semi": true,
+  "silent": false
+ },
+ "GARAJ": {
+  "name": "Garaj RL",
+  "model": "garaj",
+  "damage": 3.0,
   "rpm": 30,
   "clip": 1,
   "burst": 1,
-  "reload": 3,
-  "spread_min": 0,
-  "spread_max": 0,
+  "reload": 3.0,
+  "spread_min": 2,
+  "spread_max": 6,
   "pellets": 1,
-  "range": 500,
+  "range": 300,
   "zoom": -1,
-  "rocket": true,
-  "shot": "rpg_launch_1",
+  "shot": "shot_garaj",
   "loop": false,
   "reload_sounds": [
-   "m16_reload_1",
-   "m16_reload_3"
+   "rocket_load"
   ],
-  "parts": [
-   "110_01_1"
+  "muzzle": [
+   0.0,
+   0.07,
+   -0.66
   ],
-  "muzzle": null,
-  "flash": null
+  "flash": "yes",
+  "kind": "launcher",
+  "semi": true,
+  "silent": false
  }
 }

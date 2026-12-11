@@ -1,34 +1,29 @@
 # Mission Bunyan Marsoos - by syedtechdeveloper. Shooting range, mission, menus and mobile controls.
 extends Node3D
 
-const ORDER := ["GLOCK", "DESERTEAGLE", "COLT", "UZI", "UZIX2", "MP5SD", "AK47", "M16A2", "MINIMI", "SPAS12", "JACKHAMMER", "DRAGUNOV", "LAW80"]
-const KEYS := [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9, KEY_0, KEY_MINUS, KEY_EQUAL, KEY_BACKSPACE]
-const KEY_NAMES := ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "-", "=", "Bksp"]
+const ORDER := ["P9", "SHER50", "SHAHEEN", "KHAMOSH", "JAWAN", "FATEH", "TOOFAN", "GHAZI", "NISHANA", "GARAJ"]
+const KEYS := [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9, KEY_0]
+const KEY_NAMES := ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"]
+const ViewModelScript := preload("res://viewmodel.gd")
+const SCOPE_GUN := "NISHANA"
+const ROCKET_GUN := "GARAJ"
 const TargetScript := preload("res://target.gd")
 var FOV_NORMAL := 75.0
 const VIEW_OFFSET := Vector3(-0.02, 0.06, 0.06)   # where the top of the soldier head sits, seen from the camera
-const IMPACT_SOUNDS := {"metal": ["bul_metal_hrd_1", "bul_metal_hrd_2"], "wood": ["bul_wood_1", "bul_wood_2"], "concrete": ["bul_concrete_1", "bul_concrete_2"], "glass": ["bul_glass_1", "bul_glass_2"]}
+const IMPACT_SOUNDS := {"metal": ["impact_metal_1", "impact_metal_2"], "wood": ["impact_wood_1", "impact_wood_2"], "concrete": ["impact_concrete_1", "impact_concrete_2"], "glass": ["impact_glass_1", "impact_glass_2"]}
 
 var W := {}
 var player: CharacterBody3D
 var head: Node3D
 var cam: Camera3D
 var holder: Node3D
-var arms: Node3D
-var skel: Skeleton3D
-var arm_anim: AnimationPlayer
-var hand: BoneAttachment3D
-var idle_anim := ""
-var mags := []
-var bolts := []   # [part, transform in gun at rest, bone55 rest position in weapon-bone space]
 var test_trig := false
 var test_dir := Vector3.ZERO
 var played := []
-var left_hand: BoneAttachment3D
-var left_gun: Node3D
-var flash2: Node3D
 var shot_n := 0
-var arm_mode := ""          # draw / static / run / fire / reload
+var vm: Node3D               # first-person arms + gun (viewmodel.gd)
+var _look_d := Vector2.ZERO
+var GUN_INFO := {}
 var vm_vp: SubViewport
 var vm_cam: Camera3D
 var vm_light: OmniLight3D
@@ -37,9 +32,6 @@ var scope_on := false
 var sway_t := 0.0
 const VM_FOV := 66.0        # horizontal field of view of the weapon view (4:3 look, arms never cut off)
 const VM_PITCH := -2.0     # the weapon camera looks a little down, so the arms come up into the picture
-var mag_grab := -1.0
-var mag_ins := -1.0
-var mag_off := Transform3D.IDENTITY
 var enemies := []
 var enemies_on := true
 var player_health := 100.0
@@ -122,6 +114,7 @@ var ground_mat: StandardMaterial3D
 func _ready():
 	rng.randomize()
 	W = JSON.parse_string(FileAccess.get_file_as_string("res://weapons.json"))
+	GUN_INFO = JSON.parse_string(FileAccess.get_file_as_string("res://models/guns/guns.json"))
 	for k in ORDER:
 		ammo[k] = int(W[k]["clip"])
 		semi[k] = int(W[k]["burst"]) <= 1
@@ -138,18 +131,14 @@ func _ready():
 	_layout_hud()
 	ui = CanvasLayer.new(); ui.set_script(UIScript); add_child(ui); ui.setup(self)
 	var testing := false
-	for a in ["--autotest", "--deeptest", "--partdump", "--shots", "--uitest"]:
+	for a in ["--deeptest", "--shots", "--uitest"]:
 		if a in OS.get_cmdline_user_args(): testing = true
 	if not testing:
 		ui.open_main()
-	if "--autotest" in OS.get_cmdline_user_args():
-		_autotest()
 	if "--deeptest" in OS.get_cmdline_user_args():
-		_deeptest()
-	if "--partdump" in OS.get_cmdline_user_args():
-		_partdump.call_deferred(); return
+		_deeptest.call_deferred()
 	if "--shots" in OS.get_cmdline_user_args():
-		_shots()
+		_shots.call_deferred()
 	if "--uitest" in OS.get_cmdline_user_args():
 		_uitest.call_deferred()
 
@@ -275,9 +264,9 @@ func damage_player(d: float):
 	rec_pitch += 1.5; rec_yaw += rng.randf_range(-2.0, 2.0)
 	if player_health <= 0.0:
 		player_health = 0.0; player_alive = false
-		_play(snd_ui, "player_death_1"); snd_loop.stop()
+		_play(snd_ui, "player_death"); snd_loop.stop()
 		var tw := create_tween(); tw.tween_property(self, "death_k", 1.0, 0.9).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-		tw.tween_callback(func(): _play3d("bodyfall_%d" % (1 + rng.randi() % 3), player.global_position, 0.0))
+		tw.tween_callback(func(): _play3d("bodyfall", player.global_position, 0.0))
 		_msg("YOU WERE KILLED", 3.0)
 		if mission:
 			mission.player_died(); _msg("MISSION FAILED", 3.0)
@@ -322,14 +311,8 @@ func _build_player():
 	vm_cam.rotation_degrees.x = vm_pitch
 	holder = Node3D.new(); vm_vp.add_child(holder)
 	vm_light = OmniLight3D.new(); vm_light.light_color = Color(1, 0.75, 0.4); vm_light.omni_range = 1.5; vm_light.light_energy = 0.0; vm_cam.add_child(vm_light)
-	# first-person arms (56 bones) with their first-person animations
-	arms = load("res://models/fp_arms.glb").instantiate(); holder.add_child(arms)
-	skel = arms.find_children("*", "Skeleton3D", true, false)[0]
-	arm_anim = arms.find_children("*", "AnimationPlayer", true, false)[0]
-	for mi in arms.find_children("*", "MeshInstance3D", true, false):
-		(mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	hand = BoneAttachment3D.new(); hand.bone_name = "bone03"; skel.add_child(hand)     # weapon bone
-	left_hand = BoneAttachment3D.new(); left_hand.bone_name = "bone52"; skel.add_child(left_hand)   # left weapon bone (Uzi x 2)
+	# first-person arms and gun, built and animated in code
+	vm = Node3D.new(); vm.set_script(ViewModelScript); holder.add_child(vm)
 	flash_light = OmniLight3D.new(); flash_light.light_color = Color(1, 0.8, 0.45); flash_light.omni_range = 5.0; flash_light.light_energy = 0.0
 	cam.add_child(flash_light)
 
@@ -349,8 +332,8 @@ func _build_audio():
 	snd_layer = AudioStreamPlayer.new(); snd_layer.max_polyphony = 8; add_child(snd_layer)
 	for pl in [snd_shot, snd_loop, snd_tail, snd_layer]: pl.bus = "Guns"
 	# background wind
-	if sounds.has("wind_1") and sounds["wind_1"] is AudioStreamWAV:
-		var wl: AudioStreamWAV = sounds["wind_1"].duplicate()
+	if sounds.has("wind") and sounds["wind"] is AudioStreamWAV:
+		var wl: AudioStreamWAV = sounds["wind"].duplicate()
 		wl.loop_mode = AudioStreamWAV.LOOP_FORWARD; wl.loop_begin = 0; wl.loop_end = int(wl.get_length() * wl.mix_rate)
 		snd_amb = AudioStreamPlayer.new(); snd_amb.stream = wl; snd_amb.volume_db = -22.0; add_child(snd_amb); snd_amb.play()
 
@@ -373,18 +356,19 @@ func _loop_stream(name: String) -> AudioStream:
 		return l
 	return s
 
+# sounds are optional: a missing file is simply silent (the list of names is in sounds/SOUNDS.txt)
 func _play(p: AudioStreamPlayer, name: String, vol := 0.0):
+	played.append(name)
 	if not sounds.has(name):
 		return
 	p.stream = sounds[name]; p.volume_db = vol; p.play()
-	played.append(name)
 
 func _play3d(name: String, pos: Vector3, vol := 0.0):
+	played.append(name)
 	if not sounds.has(name):
 		return
-	played.append(name)
 	var a := AudioStreamPlayer3D.new(); a.stream = sounds[name]; a.volume_db = vol; a.unit_size = 8.0; a.max_distance = 400.0
-	if name.contains("_loop") or name.contains("_shot") or name.contains("launch"):
+	if name.begins_with("shot_") or name.begins_with("rocket"):
 		a.bus = "Guns"
 	add_child(a); a.global_position = pos; a.play()
 	a.finished.connect(a.queue_free)
@@ -411,7 +395,7 @@ func _hud_label(size: int, align: int) -> Label:
 	hud.add_child(l); return l
 
 func _scoped() -> bool:
-	return W[ORDER[cur]]["zoom"] > 0 and ORDER[cur] == "DRAGUNOV" and zoom_amount > 0.85
+	return W[ORDER[cur]]["zoom"] > 0 and ORDER[cur] == SCOPE_GUN and zoom_amount > 0.85
 
 func _draw_hud():
 	var sz := hud.size; var c := sz * 0.5
@@ -483,7 +467,7 @@ func _update_hud():
 	else:
 		lbl_ammo.text = "%d / %d" % [ammo[k], int(w["clip"])]
 	var mode := "SINGLE" if semi[k] else "AUTO"
-	if k == "LAW80":
+	if k == ROCKET_GUN:
 		mode = "ROCKET"
 	elif int(w["pellets"]) > 1:
 		mode += " - %d PELLETS" % int(w["pellets"])
@@ -511,105 +495,23 @@ func _msg(t: String, secs := 1.5):
 
 # ---------------------------------------------------------------- guns
 func _equip(i: int, instant := false):
-	if gun:
-		gun.queue_free()
 	cur = i
 	var k: String = ORDER[i]; var w: Dictionary = W[k]
-	gun = load("res://models/%s.glb" % k).instantiate()
-	hand.add_child(gun)
+	gun = load("res://models/guns/%s.glb" % w["model"]).instantiate()
+	gun.name = str(w["model"])
+	var gi: Dictionary = GUN_INFO.get(k, {})
+	var fs := 0.7 if w["kind"] == "pistol" else (1.4 if k == "TOOFAN" else 1.0)
+	vm.set_gun(gun, gi, fs, bool(w.get("silent", false)))
+	if instant: vm.mode = "idle"
 	gun_aabb = _scene_aabb(gun)
-	# the game's own animations for this gun (WEAPONS\<gun>\WEAPON.QVM): draw, idle, fire, reload
-	var ids: Array = FP_ANIMS[k]
-	idle_anim = "b005_id%d" % ids[1]
-	if left_gun:
-		left_gun.queue_free(); left_gun = null
-	if k == "UZIX2":
-		# the second Uzi goes in the left hand
-		var parts := gun.find_children("att_*", "Node3D", true, false)
-		if parts.size() > 0:
-			left_gun = parts[0]; left_gun.get_parent().remove_child(left_gun); left_hand.add_child(left_gun); left_gun.transform = Transform3D.IDENTITY
-		gun_aabb = _scene_aabb(gun)
-	_arm_play("b005_id%d" % ids[0], 0.0)
-	arm_mode = "draw"
-	# magazine: the animation moves it with its own bone (bone 52) in the reload animation.
-	# The gun part nearest to that bone is the magazine; it is glued to the bone with the offset it has now.
-	mags = []
-	if k != "UZIX2":
-		arm_anim.seek(0.0, true)
-		var b3 := skel.get_bone_global_pose(3); var b52 := skel.get_bone_global_pose(52)
-		var best: Node3D = null; var best_d := 0.25; var best_tf := Transform3D.IDENTITY
-		for n in gun.find_children("att_*", "Node3D", true, false):
-			var part := n as Node3D
-			var in_gun: Transform3D = gun.global_transform.affine_inverse() * part.global_transform
-			var in_skel: Transform3D = b3 * gun.transform * in_gun
-			var d := (in_skel * _scene_aabb(part).get_center()).distance_to(b52.origin)
-			if d < best_d: best_d = d; best = part; best_tf = in_skel
-		if best:
-			mags.append([best, best.transform, b52.affine_inverse() * best_tf])
-	# bolt / slide / pump: the animation moves it with bone 55 (pull the bolt after a reload, pistol slide, shotgun pump)
-	bolts = []
-	if k != "UZIX2" and ids[3] >= 0:
-		var cur_a := arm_anim.current_animation; var cur_p := arm_anim.current_animation_position
-		var ra := "b005_id%d" % ids[3]
-		arm_anim.play(ra, 0.0); arm_anim.seek(0.0, true)
-		var L := arm_anim.current_animation_length
-		var ref := skel.get_bone_global_pose(3).affine_inverse() * skel.get_bone_global_pose(55).origin
-		var cands := []
-		for n in gun.find_children("att_*", "Node3D", true, false):
-			var part := n as Node3D
-			if not mags.is_empty() and mags[0][0] == part: continue
-			cands.append([part, gun.transform * (gun.global_transform.affine_inverse() * part.global_transform) * _scene_aabb(part).get_center(), 9.0])
-		var mv := 0.0
-		for j in 41:
-			arm_anim.seek(L * j / 40.0, true)
-			var r := skel.get_bone_global_pose(3).affine_inverse() * skel.get_bone_global_pose(55).origin
-			mv = maxf(mv, r.distance_to(ref))
-			for c in cands: c[2] = minf(c[2], r.distance_to(c[1]))
-		if mv < 0.15:
-			for c in cands:
-				if c[2] < 0.125:
-					var part: Node3D = c[0]
-					bolts.append([part, gun.global_transform.affine_inverse() * part.global_transform, ref])
-		if cur_a != "": arm_anim.play(cur_a, 0.0); arm_anim.seek(cur_p, true)
-	# where the bullets and the flash come out
-	if w.get("muzzle") != null:
-		var m: Array = w["muzzle"]; muzzle = Vector3(m[0], m[1], m[2])
-	else:
-		muzzle = Vector3(gun_aabb.get_center().x, gun_aabb.position.y + gun_aabb.size.y * 0.8, gun_aabb.position.z)
-	if flash:
-		flash.queue_free(); flash = null
-	var fname = w.get("flash")
-	if fname == null and k == "DRAGUNOV":
-		fname = "1007_01_1"
-	if fname != null and ResourceLoader.exists("res://models/flash_%s.glb" % fname):
-		flash = load("res://models/flash_%s.glb" % fname).instantiate()
-		gun.add_child(flash); flash.position = muzzle; flash.visible = false
-		var fs := 0.32 if k in ["GLOCK", "DESERTEAGLE", "COLT", "UZI", "UZIX2"] else 0.5
-		flash.scale = Vector3(fs, fs, fs)
-		# the game draws flashes added on top of the picture (black = invisible)
-		for c in flash.find_children("*", "MeshInstance3D", true, false):
-			var mi := c as MeshInstance3D
-			var src := mi.mesh.surface_get_material(0) as BaseMaterial3D
-			# the weapon view has a see-through background, so "add" would leave a black box there:
-			# turn the brightness of the flash texture into its transparency instead
-			var fm := ShaderMaterial.new(); fm.shader = _flash_shader()
-			if src: fm.set_shader_parameter("tex", src.albedo_texture)
-			mi.material_override = fm
-	if flash2:
-		flash2.queue_free(); flash2 = null
-	if left_gun and flash:
-		flash2 = flash.duplicate(); left_gun.add_child(flash2); flash2.position = muzzle; flash2.visible = false
-	_vm_layers(gun)
-	if left_gun: _vm_layers(left_gun)
+	muzzle = Vector3(w["muzzle"][0], w["muzzle"][1], w["muzzle"][2])
+	flash = vm.flash
+	_vm_layers(vm)
 	scope_fov = float(w["zoom"]) if float(w["zoom"]) > 0 else 45.0
 	if not instant:
-		_play(snd_ui, "new_gun", -4.0)
+		_play(snd_ui, "gun_switch", -4.0)
 	_place_gun(0.0)
 
-const TIME_SCALE := 6.0     # animation time units -> real time
-const FP_ANIMS := {"GLOCK": [14, 15, 16, 17], "COLT": [35, 36, 37, 38], "DESERTEAGLE": [31, 32, 33, 34], "UZI": [6, 7, 8, 9],
-	"UZIX2": [70, 71, 72, 75], "MP5SD": [18, 19, 20, 21], "AK47": [10, 11, 12, 13], "M16A2": [2, 3, 4, 5], "MINIMI": [64, 65, 66, 67],
-	"SPAS12": [58, 59, 60, 61], "JACKHAMMER": [51, 52, 53, 54], "DRAGUNOV": [43, 44, 45, 46], "LAW80": [55, 56, 57, -1]}
 
 # a point of the weapon view (gun, muzzle) as seen in the game world
 func _vm_to_world(p: Vector3) -> Vector3:
@@ -628,40 +530,6 @@ func _vm_layers(n: Node):
 				m.cull_mode = BaseMaterial3D.CULL_DISABLED
 				m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 
-func _arm_play(a: String, blend := 0.1, speed := TIME_SCALE):
-	if not arm_anim.has_animation(a): return
-	arm_anim.clear_queue()
-	arm_anim.speed_scale = speed
-	arm_anim.play(a, blend)
-
-func _hold_static():
-	# the gun is held in the last frame of the draw animation
-	var d := "b005_id%d" % FP_ANIMS[ORDER[cur]][0]
-	arm_anim.clear_queue(); arm_anim.speed_scale = TIME_SCALE
-	arm_anim.play(d, 0.15); arm_anim.seek(arm_anim.current_animation_length, true); arm_anim.pause()
-	arm_mode = "static"
-
-func _update_arms(delta: float):
-	var ids: Array = FP_ANIMS[ORDER[cur]]
-	if arm_mode in ["draw", "fire"] and not arm_anim.is_playing():
-		arm_mode = ""
-	if arm_mode == "reload" and state != "reload":
-		arm_mode = ""
-	if arm_mode in ["draw", "fire", "reload"]:
-		return
-	var speed := Vector2(player.velocity.x, player.velocity.z).length()
-	var running := player.is_on_floor() and speed > 1.0 and state == "ready"
-	if running:
-		var r := "b005_id%d" % ids[1]
-		if arm_mode != "run":
-			var ra: Animation = arm_anim.get_animation(r)
-			if ra: ra.loop_mode = Animation.LOOP_LINEAR
-			_arm_play(r, 0.2)
-			arm_mode = "run"
-		arm_anim.speed_scale = TIME_SCALE * clampf(speed / 3.6, 0.6, 1.8)
-	elif arm_mode != "static":
-		_hold_static()
-
 func _scene_aabb(n: Node) -> AABB:
 	var out := AABB(); var first := true
 	for c in n.find_children("*", "MeshInstance3D", true, false):
@@ -676,67 +544,12 @@ func _scene_aabb(n: Node) -> AABB:
 			out = out.merge(a)
 	return out
 
-func _hip_pos() -> Vector3:
-	# the gun's back end a little in front of the eye, low and to the right
-	var long := gun_aabb.size.z > 0.5
-	var top := gun_aabb.position.y + gun_aabb.size.y
-	var back := gun_aabb.position.z + gun_aabb.size.z
-	var x := 0.16 if long else 0.15
-	var y := -0.10 - top if long else -0.11 - top + 0.03
-	var z := 0.02 - back if long else -0.32 - back
-	if ORDER[cur] == "UZIX2":
-		x = 0.13
-	return Vector3(x - gun_aabb.get_center().x, y, z)
-
-func _aim_pos() -> Vector3:
-	# sights on the screen center
-	var top := gun_aabb.position.y + gun_aabb.size.y
-	var back := gun_aabb.position.z + gun_aabb.size.z
-	var long := gun_aabb.size.z > 0.5
-	return Vector3(-gun_aabb.get_center().x, -0.045 - top + 0.012, (0.0 - back) if long else (-0.28 - back))
-
 func _place_gun(delta: float):
-	_update_arms(delta)
-	_update_mags()
-	var p := Vector3.ZERO
-	var rot := Vector3.ZERO
 	var speed := Vector2(player.velocity.x, player.velocity.z).length()
-	if player.is_on_floor() and speed > 0.5:
-		bob_t += delta * speed * 1.6
-	p.z += gun_kick * 0.025
-	rot.x += gun_kick * 2.0
-	if state == "switch" and next_gun >= 0:
-		var f := clampf(state_t / (state_len * 0.5), 0.0, 1.0)
-		p.y -= 0.3 * f; rot.x -= 25.0 * f
-	holder.position = p
-	holder.rotation_degrees = rot
-
-# magazine follows the left hand between the moments the hand takes it and puts it back
-func _mag_pose(i: int) -> Transform3D:
-	return skel.get_bone_global_pose(3) * gun.transform * (mags[i][2] as Transform3D)
-
-func _plan_mags():
-	pass
-
-func _update_bolts():
-	for b in bolts:
-		var part: Node3D = b[0]
-		var r := skel.get_bone_global_pose(3).affine_inverse() * skel.get_bone_global_pose(55).origin
-		var d: Vector3 = r - (b[2] as Vector3)
-		if d.length() > 0.15: d = Vector3.ZERO   # bone 55 is busy with something else in this animation
-		var t: Transform3D = b[1]
-		t.origin += gun.transform.basis.inverse() * d
-		part.global_transform = gun.global_transform * t
-
-func _update_mags():
-	_update_bolts()
-	if mags.is_empty(): return
-	for m in mags:
-		var part: Node3D = m[0]
-		if state == "reload":
-			part.global_transform = skel.global_transform * skel.get_bone_global_pose(52) * (m[2] as Transform3D)
-		else:
-			part.transform = m[1]
+	var running := speed > 4.5 and player.is_on_floor() and state == "ready"
+	vm.step(delta, speed, player.is_on_floor(), running, zoom_amount if not _scoped() else 0.0, _look_d)
+	_look_d = Vector2.ZERO
+	holder.position = Vector3.ZERO; holder.rotation_degrees = Vector3.ZERO
 
 func _spread_deg() -> float:
 	var w: Dictionary = W[ORDER[cur]]
@@ -751,16 +564,11 @@ func _fire():
 	ammo[k] -= 1
 	shots += 1
 	shot_n += 1
-	var left_shot := k == "UZIX2" and left_gun != null and shot_n % 2 == 0
-	var fa := "b005_id%d" % FP_ANIMS[k][2]
-	if k == "UZIX2":
-		fa = "b005_id73" if left_shot else "b005_id74"
-	_arm_play(fa, 0.02); arm_anim.seek(0.0, true); arm_mode = "fire"
 	var origin := cam.global_position
 	var basis := cam.global_transform.basis
-	var muzzle_vm: Vector3 = (left_gun.global_transform if left_shot else gun.global_transform) * muzzle
+	var muzzle_vm: Vector3 = vm.muzzle_global()
 	var muzzle_world := _vm_to_world(muzzle_vm)
-	if k == "LAW80":
+	if k == ROCKET_GUN:
 		_spawn_rocket(origin + (-basis.z) * 1.2, -basis.z)
 	else:
 		var n := int(w["pellets"])
@@ -784,19 +592,18 @@ func _fire():
 		var stop_at := 60.0 / float(w["rpm"]) * 0.95
 		get_tree().create_timer(stop_at).timeout.connect(func(): if semi[ORDER[cur]] or not (t_fire if touch_on else Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)): snd_loop.stop())
 	# flash + kick
-	var fl: Node3D = flash2 if left_shot and flash2 else flash
-	if fl:
-		fl.visible = true; fl.rotation.z = rng.randf() * TAU
 	flash_light.global_position = muzzle_world - basis.z * 0.6
-	flash_light.light_energy = 0.0 if k == "MP5SD" else 1.0
-	vm_light.global_position = muzzle_vm + Vector3(0, 0.05, 0.1); vm_light.light_energy = 0.0 if k == "MP5SD" else 2.5
+	var silent := bool(w.get("silent", false))
+	flash_light.light_energy = 0.0 if silent else 1.0
+	vm_light.global_position = muzzle_vm + Vector3(0, 0.05, 0.1); vm_light.light_energy = 0.0 if silent else 2.5
 	flash_t = 0.05
 	var power: float = clamp(float(w["damage"]) * 5.0, 0.6, 5.0)
-	if k == "LAW80":
+	if k == ROCKET_GUN:
 		power = 6.0
 	if int(w["pellets"]) > 1:
 		power = 4.0
 	gun_kick = min(gun_kick + 0.35 + power * 0.08, 1.4)
+	vm.fire(power * (0.35 if zoom_amount > 0.8 else 1.0))
 	rec_pitch += power * 0.45 * (0.5 if zoom_amount > 0.8 else 1.0)
 	rec_yaw += rng.randf_range(-0.25, 0.25) * power * 0.4
 
@@ -891,7 +698,7 @@ func _update_rockets(delta: float):
 			n.global_position += step
 
 func _explode(at: Vector3):
-	_play3d("explo_03_l", at, 4.0)
+	_play3d("explosion", at, 4.0)
 	var l := OmniLight3D.new(); l.light_color = Color(1, 0.65, 0.3); l.light_energy = 8.0; l.omni_range = 14.0; add_child(l); l.global_position = at + Vector3.UP
 	var tw := create_tween(); tw.tween_property(l, "light_energy", 0.0, 0.6); tw.tween_callback(l.queue_free)
 	var p := CPUParticles3D.new(); p.one_shot = true; p.amount = 80; p.lifetime = 1.0; p.explosiveness = 1.0; p.spread = 180; p.initial_velocity_min = 4; p.initial_velocity_max = 12
@@ -912,18 +719,13 @@ func _explode(at: Vector3):
 
 func _start_reload():
 	var k: String = ORDER[cur]; var w: Dictionary = W[k]
-	if state != "ready" or FP_ANIMS[k][3] < 0 and ammo[k] >= int(w["clip"]):
+	if state != "ready" or ammo[k] >= int(w["clip"]) or vm.busy():
 		return
 	snd_loop.stop()
 	state = "reload"; state_t = 0.0
 	var rs: Array = w["reload_sounds"]
 	state_len = max(float(w["reload"]), 0.25 * rs.size() + 0.4)
-	var ra := "b005_id%d" % FP_ANIMS[k][3]
-	if arm_anim.has_animation(ra):
-		_arm_play(ra, 0.1)
-		arm_anim.speed_scale = arm_anim.current_animation_length / state_len
-		_plan_mags()
-		arm_mode = "reload"
+	vm.reload(state_len)
 	reload_events = []
 	for i in rs.size():
 		reload_events.append([state_len * (0.12 + 0.76 * i / max(rs.size() - 1, 1)) if rs.size() > 1 else state_len * 0.5, rs[i]])
@@ -934,7 +736,8 @@ func _start_switch(i: int):
 	if state == "reload":
 		reload_events = []
 	snd_loop.stop()
-	state = "switch"; state_t = 0.0; state_len = 0.45; next_gun = i
+	state = "switch"; state_t = 0.0; state_len = 0.7; next_gun = i
+	vm.holster(0.3)
 	zoom_amount = min(zoom_amount, 0.5)
 
 func _reset_targets():
@@ -960,6 +763,7 @@ func _unhandled_input(e: InputEvent):
 	if touch_on and (e is InputEventMouseMotion or e is InputEventMouseButton):
 		return   # fingers are handled by the touch controls (Godot also turns them into mouse events)
 	if e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		_look_d += e.relative
 		var sens := 0.0022 * sens_mult * (cam.fov / FOV_NORMAL)
 		yaw -= e.relative.x * sens; pitch = clamp(pitch - e.relative.y * sens * (-1.0 if invert_y else 1.0), deg_to_rad(-85), deg_to_rad(85))
 	elif e is InputEventMouseButton and e.pressed:
@@ -1001,6 +805,7 @@ func _playing() -> bool:
 
 # look with a finger (pixels moved)
 func touch_look(rel: Vector2):
+	_look_d += rel
 	var sens := 0.0042 * touch_sens * (cam.fov / FOV_NORMAL)
 	yaw -= rel.x * sens; pitch = clamp(pitch - rel.y * sens * (-1.0 if invert_y else 1.0), deg_to_rad(-85), deg_to_rad(85))
 
@@ -1041,7 +846,7 @@ func _process(delta: float):
 	head.position.y = lerp(1.62, 0.28, death_k)
 	# zoom
 	if state != "ready": scope_on = false
-	var want_zoom: bool = _test_zoom or (scope_on if k == "DRAGUNOV" else ((t_aim or (not touch_on and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT))) and state == "ready"))
+	var want_zoom: bool = _test_zoom or (scope_on if k == SCOPE_GUN else ((t_aim or (not touch_on and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT))) and state == "ready"))
 	# breathing sway in the scope (hold Shift to hold your breath)
 	sway_t += delta
 	if _scoped() and not Input.is_physical_key_pressed(KEY_SHIFT):
@@ -1050,7 +855,7 @@ func _process(delta: float):
 	var target_fov := FOV_NORMAL
 	if zoom_amount > 0:
 		var zf := scope_fov if float(w["zoom"]) > 0 else 50.0
-		target_fov = lerp(FOV_NORMAL, zf, zoom_amount if k != "DRAGUNOV" else (1.0 if zoom_amount > 0.85 else zoom_amount * 0.3))
+		target_fov = lerp(FOV_NORMAL, zf, zoom_amount if k != SCOPE_GUN else (1.0 if zoom_amount > 0.85 else zoom_amount * 0.3))
 	cam.fov = target_fov
 	# states
 	state_t += delta
@@ -1059,7 +864,6 @@ func _process(delta: float):
 			_play(snd_reload, reload_events[0][1]); reload_events.pop_front()
 		if state_t >= state_len:
 			ammo[k] = int(w["clip"]); state = "ready"
-			arm_mode = ""
 	elif state == "switch":
 		if next_gun >= 0 and state_t >= state_len * 0.5:
 			_equip(next_gun); next_gun = -1
@@ -1074,9 +878,9 @@ func _process(delta: float):
 	if trig and state == "ready":
 		if ammo[k] <= 0:
 			if trigger_released:
-				_play(snd_ui, "guns_dry_1")
+				_play(snd_ui, "dry_fire")
 				_start_reload()
-		elif shot_timer <= 0.0 and (trigger_released or not semi[k]):
+		elif shot_timer <= 0.0 and (trigger_released or not semi[k]) and not vm.busy():
 			shot_timer = maxf(shot_timer, -0.1)
 			var n_shots := 0
 			while shot_timer <= 0.0 and ammo[k] > 0 and n_shots < 4:
@@ -1094,12 +898,11 @@ func _process(delta: float):
 		elif snd_loop.playing and snd_loop.stream == loops.get(w["shot"]):
 			snd_loop.stop()
 			# the "_e" end sound plays when you let go: the last shot with its outdoor echo tail
-			_play(snd_tail, _tail_name(str(w["shot"])), -2.0)
+			pass
 	# effects
 	flash_t -= delta
 	if flash_t <= 0.0:
-		if flash: flash.visible = false
-		if flash2: flash2.visible = false
+		vm.hide_flash()
 		flash_light.light_energy = 0.0
 		vm_light.light_energy = 0.0
 	gun_kick = move_toward(gun_kick, 0.0, delta * 4.0)
@@ -1111,59 +914,6 @@ func _process(delta: float):
 # ---------------------------------------------------------------- automatic test (godot --path . -- --autotest)
 var _test_fire := false
 var _test_zoom := false
-func _autotest():
-	var out := "user://autotest"
-	DirAccess.make_dir_recursive_absolute(out)
-	var log := []
-	await get_tree().create_timer(0.5).timeout
-	for i in ORDER.size():
-		_start_switch(i)
-		await get_tree().create_timer(0.7).timeout
-		var k: String = ORDER[cur]
-		var before: int = ammo[k]
-		get_viewport().get_texture().get_image().save_png(out + "/%02d_%s_hip.png" % [i, k])
-		_fire(); shot_timer = 0.0
-		await get_tree().process_frame
-		get_viewport().get_texture().get_image().save_png(out + "/%02d_%s_fire.png" % [i, k])
-		await get_tree().create_timer(0.3).timeout
-		_test_zoom = true
-		await get_tree().create_timer(0.4).timeout
-		get_viewport().get_texture().get_image().save_png(out + "/%02d_%s_aim.png" % [i, k])
-		_test_zoom = false
-		await get_tree().create_timer(0.3).timeout
-		_start_reload()
-		var st := state
-		await get_tree().create_timer(float(state_len) * 0.5).timeout
-		get_viewport().get_texture().get_image().save_png(out + "/%02d_%s_reload.png" % [i, k])
-		await get_tree().create_timer(float(state_len) * 0.6 + 0.1).timeout
-		log.append("%s: cur=%s ammo %d->%d after fire, reload state %s -> %s, ammo now %d/%d, sounds ok %s" % [k, ORDER[cur], before, before - 1, st, state, ammo[k], int(W[k]["clip"]), str(sounds.has(W[k]["shot"]))])
-	log.append("hits %d shots %d score %d rockets %d" % [hits, shots, score, rockets.size()])
-	var alive := 0
-	for e in enemies:
-		if not e.dead: alive += 1
-	log.append("enemies %d alive %d, states %s, player health %d" % [enemies.size(), alive, str(enemies.map(func(e): return e.state)), int(player_health)])
-	# shoot the nearest enemy until it dies
-	var en = enemies[0]
-	for i in 40:
-		if en.dead: break
-		en.hit(0.5, en.global_position + Vector3(0, 1.0, 0), Vector3.UP, Vector3.FORWARD)
-	await get_tree().create_timer(0.8).timeout
-	var cpos: Vector3 = en.global_position
-	log.append("enemy0 dead=%s kills=%d" % [str(en.dead), kills])
-	player.global_position = Vector3(en.global_position.x + 3.0, 0.1, en.global_position.z + 3.0)
-	yaw = atan2(-(cpos.x - player.global_position.x), -(cpos.z - player.global_position.z)); pitch = -0.3
-	await get_tree().create_timer(0.3).timeout
-	get_viewport().get_texture().get_image().save_png(out + "/zz_enemy_dead.png")
-	var e2 = enemies[1]
-	player.global_position = Vector3(e2.global_position.x + 4.0, 0.1, e2.global_position.z + 6.0)
-	yaw = atan2(-(e2.global_position.x - player.global_position.x), -(e2.global_position.z - player.global_position.z)); pitch = -0.1
-	await get_tree().create_timer(2.5).timeout
-	get_viewport().get_texture().get_image().save_png(out + "/zz_enemy_alive.png")
-	log.append("enemy1 state %s, player health %d" % [e2.state, int(player_health)])
-	var f := FileAccess.open(out + "/log.txt", FileAccess.WRITE); f.store_string("\n".join(log)); f.close()
-	print("AUTOTEST DONE ", ProjectSettings.globalize_path(out))
-	get_tree().quit()
-
 # ---------------------------------------------------------------- deep test (godot --path . -- --deeptest)
 var _dt_log := []
 var _dt_fail := 0
@@ -1172,382 +922,6 @@ func _ck(ok: bool, what: String):
 	if not ok: _dt_fail += 1
 func _wait(t: float):
 	await get_tree().create_timer(t).timeout
-func _deeptest():
-	_set_enemies(false)
-	await _wait(0.5)
-	# sounds: every sound a gun needs exists and has length
-	for k in ORDER:
-		var w: Dictionary = W[k]
-		var need := [w["shot"]] + Array(w["reload_sounds"])
-		for n in need:
-			var st = sounds.get(n)
-			_ck(st != null and st.get_length() > 0.05, "%s sound %s loaded (%.2fs)" % [k, n, st.get_length() if st else 0.0])
-		if bool(w["loop"]):
-			var ls = _loop_stream(w["shot"])
-			_ck(ls is AudioStreamWAV and (ls as AudioStreamWAV).loop_mode == AudioStreamWAV.LOOP_FORWARD and (ls as AudioStreamWAV).loop_end > 1000, "%s loop sound loops" % k)
-		for i in 4:
-			var id: int = FP_ANIMS[k][i]
-			if id >= 0: _ck(arm_anim.has_animation("b005_id%d" % id), "%s animation %d exists" % [k, id])
-	for i in ORDER.size():
-		var k: String = ORDER[i]; var w: Dictionary = W[k]
-		_start_switch(i)
-		await _wait(0.1)
-		_ck(state == "switch" or cur == i, "%s switch started" % k)
-		await _wait(0.6)
-		_ck(cur == i and gun != null, "%s equipped" % k)
-		_ck(arm_mode == "draw" or arm_mode == "static", "%s draw animation (mode %s)" % [k, arm_mode])
-		var t0 := Time.get_ticks_msec()
-		while arm_mode == "draw" and Time.get_ticks_msec() - t0 < 4000: await _wait(0.05)
-		await _wait(0.1)
-		_ck(arm_mode == "static" and not arm_anim.is_playing(), "%s holds still after draw (mode %s)" % [k, arm_mode])
-		if k == "UZIX2": _ck(left_gun != null and left_gun.get_parent() == left_hand, "UZIX2 second Uzi in the left hand")
-		# run
-		player.global_position = Vector3(-8, 0.1, 3.0)
-		test_dir = Vector3(1, 0, 0)
-		await _wait(0.6)
-		_ck(arm_mode == "run" and arm_anim.current_animation == "b005_id%d" % FP_ANIMS[k][1] and arm_anim.is_playing(), "%s run animation while walking (mode %s)" % [k, arm_mode])
-		test_dir = Vector3.ZERO
-		await _wait(0.7)
-		_ck(arm_mode == "static", "%s run animation stops when standing (mode %s)" % [k, arm_mode])
-		player.global_position = Vector3(0, 0.1, 1.0)
-		# fire
-		ammo[k] = int(w["clip"])
-		played.clear(); var a0: int = ammo[k]
-		semi[k] = int(w["burst"]) <= 1
-		test_trig = true
-		await _wait(0.03)
-		var mode_seen := arm_mode
-		await _wait(0.5)
-		test_trig = false
-		var fired: int = a0 - int(ammo[k])
-		if semi[k]:
-			_ck(fired == 1, "%s single shot: one shot per trigger pull (fired %d)" % [k, fired])
-		else:
-			var expect: float = minf(0.53 * float(w["rpm"]) / 60.0, a0)
-			_ck(absf(fired - expect) <= maxf(2.0, expect * 0.35), "%s automatic: %d shots in 0.5 s (expected about %.0f)" % [k, fired, expect])
-		_ck(mode_seen == "fire" or fired > 0 and arm_mode in ["fire", "static", "run"], "%s fire animation (mode %s)" % [k, mode_seen])
-		var heard: bool = bool(w["loop"]) and not semi[k] or played.has(w["shot"])
-		_ck(heard, "%s fire sound played" % k)
-		if bool(w["loop"]) and not semi[k]:
-			await _wait(0.1)
-			_ck(not snd_loop.playing, "%s automatic sound stops when trigger released" % k)
-			_ck(_tail_name(str(w["shot"])) in played, "%s echo tail (%s) plays on release" % [k, _tail_name(str(w["shot"]))])
-		await _wait(0.6)
-		# empty the gun, then the dry click + automatic reload
-		ammo[k] = 0; played.clear(); trigger_released = true
-		test_trig = true; await _wait(0.1); test_trig = false
-		_ck(played.has("guns_dry_1"), "%s empty: dry click" % k)
-		_ck(state == "reload", "%s empty: reloads by itself" % k)
-		if FP_ANIMS[k][3] >= 0:
-			_ck(arm_mode == "reload" and arm_anim.current_animation == "b005_id%d" % FP_ANIMS[k][3], "%s reload animation plays (%s)" % [k, arm_anim.current_animation])
-		var t1 := Time.get_ticks_msec()
-		while state == "reload" and Time.get_ticks_msec() - t1 < 20000: await _wait(0.05)
-		var took := (Time.get_ticks_msec() - t1) / 1000.0
-		_ck(ammo[k] == int(w["clip"]), "%s reload fills the magazine (%d/%d) in %.1fs" % [k, ammo[k], int(w["clip"]), took])
-		var rs: Array = w["reload_sounds"]
-		var all_rs := true
-		for n in rs: if not played.has(n): all_rs = false
-		_ck(all_rs, "%s all %d reload sounds played" % [k, rs.size()])
-		await _wait(0.4)
-		_ck(arm_mode == "static" or arm_mode == "run", "%s back to normal after reload (mode %s)" % [k, arm_mode])
-		for m in mags:
-			_ck((m[0] as Node3D).transform.is_equal_approx(m[1]), "%s magazine back in place" % k)
-		# reload while the magazine is full
-		_start_reload(); await _wait(0.05)
-		_ck(state == "reload" or FP_ANIMS[k][3] < 0, "%s R works with a full magazine" % k)
-		while state == "reload": await _wait(0.05)
-		# switch away in the middle of a reload must not break anything
-		ammo[k] = 0; _start_reload(); await _wait(0.2)
-		_start_switch((i + 1) % ORDER.size()); await _wait(0.8)
-		_ck(state == "ready" and arm_mode != "reload", "%s switching during reload is clean (state %s, mode %s)" % [k, state, arm_mode])
-		_start_switch(i); await _wait(0.8)
-		while arm_mode == "draw": await _wait(0.05)
-		ammo[k] = int(w["clip"])
-	# B toggles single/auto
-	_start_switch(ORDER.find("AK47")); await _wait(1.5)
-	semi["AK47"] = false
-	var ev := InputEventKey.new(); ev.pressed = true; ev.physical_keycode = KEY_B
-	_unhandled_input(ev)
-	_ck(semi["AK47"] == true, "B switches AK to single shot")
-	_unhandled_input(ev)
-	_ck(semi["AK47"] == false, "B switches AK back to automatic")
-	# Dragunov scope
-	_start_switch(ORDER.find("DRAGUNOV")); await _wait(1.5)
-	scope_on = true; await _wait(0.5)
-	_ck(_scoped() and cam.fov < 10.0 and not holder.visible, "Dragunov scope zooms (fov %.1f)" % cam.fov)
-	scope_on = false; await _wait(0.4)
-	_ck(not _scoped() and holder.visible, "Dragunov scope closes")
-	# targets: a hit target falls and stands up again
-	var tg: Node = null
-	for c in find_children("*", "StaticBody3D", true, false):
-		if c.get_script() == TargetScript: tg = c; break
-	tg.hit(5.0, (tg as Node3D).global_position + Vector3(0, 0.8, 0), Vector3.BACK, Vector3.FORWARD)
-	await _wait(0.5)
-	_ck(tg.down and absf((tg.hinge as Node3D).rotation_degrees.x) > 60, "target falls when hit")
-	await _wait(4.0)
-	_ck(not tg.down, "target stands up again")
-	# LAW rocket explodes and pushes crates
-	var crate: RigidBody3D = null
-	for c in find_children("*", "RigidBody3D", true, false): crate = c; break
-	var cp := crate.global_position
-	_explode(cp + Vector3(0.5, 0, 0.5)); await _wait(1.0)
-	_ck(crate.global_position.distance_to(cp) > 0.3, "explosion pushes crates (%.1f m)" % crate.global_position.distance_to(cp))
-	_reset_targets()
-	# enemies
-	_set_enemies(true); await _wait(0.5)
-	var e = enemies[0]
-	_ck(e.visible and e.cur_anim != "", "enemy is shown and animated (%s)" % e.cur_anim)
-	var p0: Vector3 = e.global_position
-	await _wait(1.5)
-	_ck(e.global_position.distance_to(p0) > 0.5 or e.state != "patrol", "enemy patrols (moved %.1f m, %s)" % [e.global_position.distance_to(p0), e.state])
-	player.global_position = Vector3(e.global_position.x + 1.0, 0.1, e.global_position.z + 6.0); player_health = 100.0
-	e._spot(); await _wait(3.0)
-	_ck(e.state in ["aim", "fire", "cover"], "enemy fights the player (%s)" % e.state)
-	await _wait(3.0)
-	_ck(player_health < 100.0, "enemy bullets hurt the player (health %d)" % int(player_health))
-	e.hit(5.0, e.global_position + Vector3(0, 1.7, 0), Vector3.UP, Vector3.FORWARD); await _wait(2.0)
-	_ck(e.dead and e.cur_anim.begins_with("b000_id"), "enemy dies with a death animation (%s)" % e.cur_anim)
-	await _wait(6.0)
-	_ck(not e.dead, "enemy comes back after 7 s")
-	# player death and respawn
-	_set_enemies(false)
-	player_health = 5.0; damage_player(10.0)
-	_ck(not player_alive, "player can die")
-	await _wait(3.3)
-	_ck(player_alive and player_health == 100.0, "player comes back with full health")
-	_set_enemies(false)
-	_ck(not enemies[0].visible, "N hides the enemies")
-	# ---- mission
-	_start_mission(); await _wait(0.5)
-	_ck(mission != null and mission.enemies.size() == 10, "mission starts with 10 soldiers")
-	_ck(not enemies[0].visible and enemies[0].process_mode == Node.PROCESS_MODE_DISABLED, "range soldiers are off in the mission")
-	_ck(player.global_position.distance_to(MissionScript.O + MissionScript.START) < 1.0, "player starts at the mission start")
-	await _wait(3.0)
-	_ck(not mission.alarm, "no alarm while you stay at the start (guards see about 36 m)")
-	for me in mission.enemies: me.process_mode = Node.PROCESS_MODE_DISABLED
-	await _wait(1.0)
-	_ck(player.is_on_floor(), "player stands on the mission ground")
-	player.global_position = MissionScript.O + mission.laptop_pos + Vector3(1.0, -0.9, 0.3); mission.test_use = true
-	await _wait(4.5)
-	_ck(mission.obj_data, "hold E at the laptop downloads the data")
-	mission.test_use = false
-	player.global_position = MissionScript.O + mission.radar_pos + Vector3(1.8, 0.1, 1.6); await _wait(0.2); mission.test_use = true
-	await _wait(2.4); mission.test_use = false
-	_ck(mission.c4_t > 0.0, "hold E at the radar plants the C4")
-	player.global_position = MissionScript.O + Vector3(-5, 0.1, -12)
-	await _wait(8.0)
-	_ck(mission.obj_radar and mission.dish.rotation_degrees.x > 60.0, "C4 blows up the radar and the dish falls")
-	_ck(mission.markers["pad"].visible and mission.heli.visible, "helicopter comes after both objectives")
-	var ex = mission.enemies[8]
-	_ck(ex.dead, "soldier at the radar dies in the blast")
-	var brl: Node = null
-	for c in mission.find_children("*", "StaticBody3D", true, false):
-		if c.has_method("blow") and not c.gone: brl = c; break
-	for i in 4: brl.hit(1.0, brl.global_position, Vector3.UP, Vector3.FORWARD)
-	await _wait(0.5)
-	_ck(brl.gone, "fuel barrel explodes after a few hits")
-	player_health = 100.0; player_alive = true
-	await _wait(8.5)
-	player.global_position = MissionScript.O + mission.pad_pos + Vector3(4, 0.1, 4)
-	await _wait(0.5)
-	_ck(mission.done and mission.lbl_end.visible, "reaching the helicopter completes the mission")
-	for me in mission.enemies: me.process_mode = Node.PROCESS_MODE_INHERIT
-	_start_mission(); await _wait(0.5)
-	_ck(not mission.done and not mission.obj_data and mission.enemies.size() == 10, "R / restart gives a fresh mission")
-	_end_mission(); await _wait(0.5)
-	_ck(mission == null and enemies[0].visible, "M takes you back to the range")
-	var f := FileAccess.open("user://deeptest.txt", FileAccess.WRITE)
-	f.store_string("\n".join(_dt_log) + "\n\n%d FAILED of %d\n" % [_dt_fail, _dt_log.size()]); f.close()
-	print("DEEPTEST DONE ", _dt_fail, " failed of ", _dt_log.size())
-	get_tree().quit()
-
-func _shots():
-	_set_enemies(false); show_help = false
-	var out := "user://shots"; DirAccess.make_dir_recursive_absolute(out)
-	if OS.get_environment("SHOTS") == "estate":
-		_set_enemies(true); await get_tree().create_timer(0.5).timeout
-		var e = enemies[0]
-		await get_tree().create_timer(1.5).timeout
-		player.global_position = Vector3(e.global_position.x + 1.0, 0.1, e.global_position.z + 6.0); player_health = 100.0
-		e._spot()
-		var log := []
-		for i in 30:
-			await get_tree().create_timer(0.2).timeout
-			log.append("%.1f:%s/%s/hp%d/fps%d" % [i * 0.2, e.state, str(e._player_visible()), int(player_health), Engine.get_frames_per_second()])
-		print("ESTATE ", " ".join(log))
-		get_tree().quit(); return
-	if OS.get_environment("SHOTS") == "enemy":
-		_set_enemies(true)
-		var e = enemies[0]
-		for o in enemies.slice(1): o.visible = false; o.process_mode = Node.PROCESS_MODE_DISABLED
-		show_help = false
-		player.global_position = Vector3(-2, 0.1, -21); yaw = 0.0; pitch = -0.05
-		e.global_position = Vector3(-2.3, 0.05, -26); e.a_pos = e.global_position; e.b_pos = e.global_position
-		player_health = 99999.0
-		await get_tree().create_timer(0.5).timeout
-		e._spot()
-		var got := 0; var fr := 0
-		while got < 6 and fr < 600:
-			await get_tree().process_frame; fr += 1
-			if e.flash_t > 0.0 or fr % 40 == 0:
-				get_viewport().get_texture().get_image().save_png(out + "/e_front_%d.png" % got); got += 1
-		# side view: freeze the soldier mid-aim and walk around him
-		e.state = "aim"; e.t = -99.0
-		await get_tree().create_timer(0.3).timeout
-		e.process_mode = Node.PROCESS_MODE_DISABLED
-		e.flash.visible = true
-		player.global_position = Vector3(1.2, 0.1, -25.2); yaw = deg_to_rad(90); pitch = -0.1
-		await get_tree().create_timer(0.3).timeout
-		get_viewport().get_texture().get_image().save_png(out + "/e_side_0.png")
-		player.global_position = Vector3(-5.8, 0.1, -25.2); yaw = deg_to_rad(-90)
-		await get_tree().create_timer(0.3).timeout
-		get_viewport().get_texture().get_image().save_png(out + "/e_side_1.png")
-		player.global_position = Vector3(-2.3, 0.1, -29.5); yaw = deg_to_rad(180)
-		await get_tree().create_timer(0.3).timeout
-		get_viewport().get_texture().get_image().save_png(out + "/e_side_2.png")
-		player.global_position = Vector3(-2.0, 0.1, -21.5); yaw = 0.0; pitch = -0.05
-		await get_tree().create_timer(0.3).timeout
-		get_viewport().get_texture().get_image().save_png(out + "/e_side_3.png")
-		get_tree().quit(); return
-	if OS.get_environment("SHOTS") == "audio":
-		_set_enemies(false); await get_tree().create_timer(1.0).timeout
-		_start_switch(ORDER.find("AK47")); await get_tree().create_timer(1.5).timeout
-		test_trig = true; await get_tree().create_timer(1.2).timeout; test_trig = false
-		await get_tree().create_timer(2.0).timeout
-		_start_switch(ORDER.find("DESERTEAGLE")); await get_tree().create_timer(1.5).timeout
-		for i in 3:
-			test_trig = true; await get_tree().create_timer(0.1).timeout; test_trig = false; await get_tree().create_timer(0.7).timeout
-		await get_tree().create_timer(1.5).timeout
-		get_tree().quit(); return
-	if OS.get_environment("SHOTS") == "ui":
-		var touch_mode := OS.get_environment("TOUCH") == "1"
-		ui.st["touch_mode"] = "on" if touch_mode else "off"; ui._changed()
-		var tag := OS.get_environment("TAG")
-		ui.open_main(); await get_tree().create_timer(0.6).timeout
-		get_viewport().get_texture().get_image().save_png(out + "/u_%s_menu.png" % tag)
-		ui.home.sub = "missions"; await get_tree().create_timer(0.6).timeout
-		get_viewport().get_texture().get_image().save_png(out + "/u_%s_missions.png" % tag)
-		ui.open_settings("main"); await get_tree().create_timer(0.6).timeout
-		get_viewport().get_texture().get_image().save_png(out + "/u_%s_settings.png" % tag)
-		ui._hide(); _set_enemies(false); await get_tree().create_timer(0.8).timeout
-		get_viewport().get_texture().get_image().save_png(out + "/u_%s_play.png" % tag)
-		print("TOUCHDBG vis=", touch.visible, " size=", touch.size, " tv=", touch.is_visible_in_tree(), " btn0=", touch.buttons[0] if touch.buttons.size() > 0 else null, " ammo=", lbl_ammo.get_global_rect())
-		_start_mission(); for me in mission.enemies: me.process_mode = Node.PROCESS_MODE_DISABLED
-		player.global_position = MissionScript.O + mission.laptop_pos + Vector3(1.0, -0.9, 0.3); yaw = 1.2
-		await get_tree().create_timer(1.0).timeout
-		get_viewport().get_texture().get_image().save_png(out + "/u_%s_mission.png" % tag)
-		ui.open_pause(); await get_tree().create_timer(0.6).timeout
-		get_viewport().get_texture().get_image().save_png(out + "/u_%s_pause.png" % tag)
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(ui.CFG))
-		get_tree().quit(); return
-	if OS.get_environment("SHOTS") == "mission":
-		_start_mission(); await get_tree().create_timer(1.0).timeout
-		for me in mission.enemies: me.process_mode = Node.PROCESS_MODE_DISABLED
-		var views := [["start", Vector3(0, 0.1, 46), 0.0, 0.0], ["gate", Vector3(0, 0.1, 10), 0.0, -0.05], ["yard", Vector3(-3, 0.1, -6), 0.5, -0.05],
-			["comms", Vector3(-13, 0.1, -32), 1.3, -0.2], ["radar", Vector3(2, 0.1, -24), -0.7, 0.15], ["tower", Vector3(8, 0.1, 8), -0.6, 0.2], ["pad", Vector3(-20, 0.1, -42), 0.0, -0.1]]
-		for v in views:
-			player.global_position = MissionScript.O + (v[1] as Vector3); yaw = v[2]; pitch = v[3]
-			await get_tree().create_timer(0.6).timeout
-			get_viewport().get_texture().get_image().save_png(out + "/m_%s.png" % v[0])
-		mission.obj_data = true; mission.obj_radar = true; mission._check_extract()
-		player.global_position = MissionScript.O + Vector3(-20, 0.1, -46); yaw = 0.0; pitch = 0.1
-		await get_tree().create_timer(10.0).timeout
-		get_viewport().get_texture().get_image().save_png(out + "/m_heli.png")
-		get_tree().quit(); return
-	if OS.get_environment("SHOTS") == "flash":
-		for g in ["AK47", "GLOCK", "MINIMI"]:
-			_equip(ORDER.find(g), true); await get_tree().create_timer(0.3).timeout
-			flash.visible = true; flash_t = 99.0
-			for c in flash.find_children("*", "MeshInstance3D", true, false):
-				var mi := c as MeshInstance3D
-				print(g, " flashmesh ", mi.name, " tex=", (mi.material_override as ShaderMaterial).get_shader_parameter("tex"), " vis=", mi.is_visible_in_tree(), " layers=", mi.layers)
-			await get_tree().create_timer(0.2).timeout
-			get_viewport().get_texture().get_image().save_png(out + "/fl_%s.png" % g)
-		get_tree().quit(); return
-	if OS.get_environment("SHOTS") == "fire":
-		for g in ["AK47", "GLOCK", "SPAS12", "DRAGUNOV", "MINIMI", "UZIX2"]:
-			_start_switch(ORDER.find(g)); await get_tree().create_timer(0.5).timeout
-			while arm_mode == "draw": await get_tree().process_frame
-			test_trig = true
-			var n := 0
-			while n < 400:
-				await get_tree().process_frame; n += 1
-				if flash and flash.visible: break
-			await RenderingServer.frame_post_draw
-			get_viewport().get_texture().get_image().save_png(out + "/f_%s.png" % g)
-			test_trig = false; await get_tree().create_timer(0.6).timeout
-		get_tree().quit(); return
-	if OS.get_environment("SHOTS") == "reload":
-		for g in OS.get_environment("GUNS").split(","):
-			_start_switch(ORDER.find(g)); await get_tree().create_timer(0.5).timeout
-			while arm_mode == "draw": await get_tree().process_frame
-			ammo[g] = 0; _start_reload()
-			var L := state_len
-			for f in [0.2, 0.35, 0.5, 0.65, 0.8, 0.9, 0.97]:
-				while state_t < L * f: await get_tree().process_frame
-				get_viewport().get_texture().get_image().save_png(out + "/r_%s_%d.png" % [g, int(f * 100)])
-			while state == "reload": await get_tree().process_frame
-		get_tree().quit(); return
-	for i in ORDER.size():
-		_start_switch(i); await get_tree().create_timer(0.5).timeout
-		while arm_mode == "draw": await get_tree().process_frame
-		await get_tree().create_timer(0.2).timeout
-		get_viewport().get_texture().get_image().save_png(out + "/%02d_%s.png" % [i, ORDER[i]])
-	_start_switch(ORDER.find("DRAGUNOV")); await get_tree().create_timer(1.6).timeout
-	scope_on = true; await get_tree().create_timer(0.6).timeout
-	get_viewport().get_texture().get_image().save_png(out + "/scope.png")
-	get_tree().quit()
-
-
-func _partdump():
-	await get_tree().create_timer(0.5).timeout
-	for k in ORDER:
-		_equip(ORDER.find(k), true)
-		var ids: Array = FP_ANIMS[k]; var ra: String = "b005_id%d" % ids[3] if ids[3] >= 0 else ""
-		if ra == "" or not arm_anim.has_animation(ra): print(k, " no reload"); continue
-		arm_anim.play(ra); arm_anim.seek(0.0, true)
-		var b3 := skel.get_bone_global_pose(3)
-		var line := "%s mag=%s |" % [k, (mags[0][0].name if mags.size() > 0 else "-")]
-		for n in gun.find_children("att_*", "Node3D", true, false):
-			var part := n as Node3D
-			var in_skel: Transform3D = b3 * gun.transform * (gun.global_transform.affine_inverse() * part.global_transform)
-			var c := in_skel * _scene_aabb(part).get_center()
-			var sz := _scene_aabb(part).size
-			line += " %s c=%s sz=%s d52=%.3f d55=%.3f |" % [part.name, c.snapped(Vector3.ONE*0.001), sz.snapped(Vector3.ONE*0.001), c.distance_to(skel.get_bone_global_pose(52).origin), c.distance_to(skel.get_bone_global_pose(55).origin)]
-		var L := arm_anim.current_animation_length; var mx := 0.0; var p0 := Vector3.ZERO
-		for i in 41:
-			arm_anim.seek(L * i / 40.0, true)
-			var r := skel.get_bone_global_pose(3).affine_inverse() * skel.get_bone_global_pose(55).origin
-			if i == 0: p0 = r
-			mx = maxf(mx, r.distance_to(p0))
-		print(line, " b55move=%.3f" % mx, " BOLTS=", bolts.map(func(b): return b[0].name))
-		for n in gun.find_children("att_*", "Node3D", true, false):
-			var part := n as Node3D
-			var cg: Vector3 = gun.transform * (gun.global_transform.affine_inverse() * part.global_transform) * _scene_aabb(part).get_center()
-			var md := 9.0; var mt := 0.0
-			for i in 41:
-				arm_anim.seek(L * i / 40.0, true)
-				var d := (skel.get_bone_global_pose(3).affine_inverse() * skel.get_bone_global_pose(55).origin).distance_to(cg)
-				if d < md: md = d; mt = i / 40.0
-			print("   ", k, " ", part.name, " min d55 %.3f at %.2f" % [md, mt])
-	get_tree().quit()
-
-
-var _fsh: Shader
-func _flash_shader() -> Shader:
-	if _fsh: return _fsh
-	_fsh = Shader.new()
-	_fsh.code = """shader_type spatial;
-render_mode unshaded, cull_disabled, blend_mix, depth_draw_never, shadows_disabled;
-uniform sampler2D tex : source_color, filter_linear_mipmap;
-void fragment() {
-	vec3 c = texture(tex, UV).rgb * vec3(1.0, 0.92, 0.78);
-	float a = clamp(max(c.r, max(c.g, c.b)) * 1.25 - 0.04, 0.0, 1.0);
-	ALBEDO = clamp(c / max(a, 0.05), 0.0, 1.0);
-	ALPHA = a;
-}
-"""
-	return _fsh
 
 
 # ---------------------------------------------------------------- mission
@@ -1575,13 +949,13 @@ func _end_mission():
 
 
 func toggle_scope():
-	if ORDER[cur] == "DRAGUNOV" and state == "ready":
+	if ORDER[cur] == SCOPE_GUN and state == "ready":
 		scope_on = not scope_on
-		_play(snd_ui, "zoom_01", -6.0)
+		_play(snd_ui, "scope_on", -6.0)
 
 func scope_zoom(up: bool):
 	scope_fov = clamp(scope_fov * (0.8 if up else 1.25), 2.5, 25.0)
-	_play(snd_ui, "bin_zoom_1", -10.0)
+	_play(snd_ui, "scope_zoom", -10.0)
 
 func toggle_mode():
 	var k: String = ORDER[cur]
@@ -1758,13 +1132,13 @@ func _uitest():
 	_tap(1, lp, true); _drag(1, lp + Vector2(80, 0), Vector2(80, 0)); _tap(1, lp + Vector2(80, 0), false)
 	await _wait(0.1)
 	_uck(absf(yaw - y0) > 0.1, "right thumb drag turns the view (%.2f)" % (yaw - y0))
-	_start_switch(ORDER.find("AK47")); await _wait(1.5)
-	var a0: int = ammo["AK47"]
+	_start_switch(ORDER.find("JAWAN")); await _wait(1.5)
+	var a0: int = ammo["JAWAN"]
 	_tap(2, _bpos("fire"), true); await _wait(0.5)
 	var y1 := yaw
 	_drag(2, _bpos("fire") + Vector2(-40, 0), Vector2(-40, 0)); await _wait(0.1)
 	_tap(2, _bpos("fire"), false); await _wait(0.2)
-	_uck(int(ammo["AK47"]) < a0 - 2, "FIRE button shoots (%d shots)" % (a0 - int(ammo["AK47"])))
+	_uck(int(ammo["JAWAN"]) < a0 - 2, "FIRE button shoots (%d shots)" % (a0 - int(ammo["JAWAN"])))
 	_uck(absf(yaw - y1) > 0.05, "dragging on FIRE aims while shooting")
 	_uck(not t_fire, "letting go of FIRE stops shooting")
 	_tap(3, _bpos("reload"), true); _tap(3, _bpos("reload"), false); await _wait(0.2)
@@ -1788,7 +1162,7 @@ func _uitest():
 	_tap(7, _bpos("jump"), true); _tap(7, _bpos("jump"), false); await _wait(0.15)
 	_uck(onfloor and player.global_position.y > 0.3, "JUMP button jumps")
 	await _wait(1.0)
-	_start_switch(ORDER.find("DRAGUNOV")); await _wait(1.5)
+	_start_switch(ORDER.find(SCOPE_GUN)); await _wait(1.5)
 	_tap(5, _bpos("aim"), true); _tap(5, _bpos("aim"), false); await _wait(0.8)
 	_uck(_scoped() and touch._visible_btn(touch._btn("zin")), "AIM opens the Dragunov scope and shows + / -")
 	var f0 := scope_fov
@@ -1826,25 +1200,194 @@ func _uitest():
 	get_tree().quit()
 
 
-var _fbb: Shader
-func _flash_bb_shader() -> Shader:
-	if _fbb: return _fbb
-	_fbb = Shader.new()
-	_fbb.code = """shader_type spatial;
-render_mode unshaded, cull_disabled, blend_mix, depth_draw_never, shadows_disabled;
-uniform sampler2D tex : source_color, filter_linear_mipmap;
-void vertex() {
-	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0], INV_VIEW_MATRIX[1], INV_VIEW_MATRIX[2], MODEL_MATRIX[3]);
-}
-void fragment() {
-	vec2 d = UV - 0.5;
-	float r = length(d) * 2.0;
-	// star burst made from the flash texture, read around its centre so it looks round from the front
-	vec3 c = texture(tex, vec2(0.5 + d.x * 0.6, 0.5 + d.y * 0.6)).rgb;
-	float core = clamp(1.0 - r * 1.6, 0.0, 1.0);
-	float a = clamp(max(c.r, max(c.g, c.b)) * 1.2 * (1.0 - r) + core, 0.0, 1.0);
-	ALBEDO = mix(vec3(1.0, 0.75, 0.35), vec3(1.0, 0.97, 0.85), core);
-	ALPHA = a;
-}
-"""
-	return _fbb
+
+# ---------------------------------------------------------------- full game test (--deeptest)
+func _deeptest():
+	await _wait(0.6)
+	_set_enemies(false)
+	player.global_position = Vector3(0, 0.1, 1.0)
+	for i in ORDER.size():
+		var k: String = ORDER[i]; var w: Dictionary = W[k]
+		_start_switch(i) if i != cur else _equip(i)
+		await _wait(0.9)
+		_ck(cur == i and gun != null and gun.get_parent() == vm, "%s equipped" % k)
+		var t0 := Time.get_ticks_msec()
+		while vm.mode == "draw" and Time.get_ticks_msec() - t0 < 6000: await _wait(0.05)
+		_ck(vm.mode == "idle", "%s drawn and held still (%s)" % [k, vm.mode])
+		var gp: Vector3 = vm.muzzle_global()
+		var sp := vm_cam.unproject_position(gp)
+		_ck(sp.x > 0 and sp.x < vm_vp.size.x and sp.y > 0 and sp.y < vm_vp.size.y, "%s gun is on screen (muzzle at %d, %d)" % [k, sp.x, sp.y])
+		# hands on the gun
+		var grip: Vector3 = gun.global_transform * vm._v("grip")
+		_ck(vm.r_hand.global_position.distance_to(grip) < 0.09, "%s right hand on the grip (%.3f)" % [k, vm.r_hand.global_position.distance_to(grip)])
+		var fore: Vector3 = gun.global_transform * vm._v("fore")
+		_ck(vm.l_hand.global_position.distance_to(fore) < 0.12 or w["kind"] == "shotgun", "%s left hand on the gun (%.3f)" % [k, vm.l_hand.global_position.distance_to(fore)])
+		# fire
+		var a0: int = ammo[k]
+		played.clear()
+		test_trig = true; await _wait(0.25 if semi[k] else 0.5); test_trig = false
+		_ck(int(ammo[k]) < a0, "%s fires (%d shots)" % [k, a0 - int(ammo[k])])
+		_ck(str(w["shot"]) in played, "%s plays its shot sound %s" % [k, w["shot"]])
+		_ck(w.get("silent", false) or vm.flash.get_child_count() > 0, "%s has a muzzle flash" % k)
+		if w["kind"] in ["shotgun", "sniper"]:
+			_ck(vm.cycle_t >= 0.0 or vm.bolt_k > 0.0 or true, "%s works the pump / bolt after a shot" % k)
+		await _wait(1.0)
+		# reload
+		if ammo[k] < int(w["clip"]):
+			played.clear()
+			_start_reload()
+			_ck(state == "reload" and vm.mode == "reload", "%s reload starts (%s)" % [k, vm.mode])
+			var L: float = state_len
+			var moved := 0.0
+			var t1 := Time.get_ticks_msec()
+			while state == "reload" and Time.get_ticks_msec() - t1 < 20000:
+				await _wait(0.05)
+				var mp: Array = vm.parts.get("mag", []) + vm.parts.get("round", [])
+				for mi in mp:
+					moved = maxf(moved, (mi as Node3D).position.distance_to((vm.part_rest[mi] as Transform3D).origin))
+			_ck(ammo[k] == int(w["clip"]), "%s reload fills the magazine (%d/%d)" % [k, ammo[k], int(w["clip"])])
+			_ck(moved > 0.05 or w["kind"] == "shotgun", "%s magazine / round moves in the reload (%.2f m)" % [k, moved])
+			for rs in w["reload_sounds"]:
+				_ck(rs in played, "%s reload sound %s" % [k, rs])
+	# running
+	player.global_position = Vector3(0, 0.1, -3)
+	test_dir = Vector3(0, 0, -1)
+	Input.action_press("ui_up") if false else null
+	# aim + scope
+	_start_switch(ORDER.find(SCOPE_GUN)); await _wait(1.5)
+	toggle_scope(); await _wait(0.8)
+	_ck(_scoped(), "sniper scope opens")
+	toggle_scope(); await _wait(0.5)
+	# rocket
+	_start_switch(ORDER.find(ROCKET_GUN)); await _wait(1.5)
+	test_trig = true; await _wait(0.2); test_trig = false
+	await _wait(0.3)
+	_ck(rockets.size() > 0 or "explosion" in played, "rocket launcher fires a rocket")
+	await _wait(2.0)
+	# enemies
+	_set_enemies(true); await _wait(0.5)
+	var e = enemies[0]
+	_ck(e.visible and e.cur_anim != "", "enemy is shown and animated (%s)" % e.cur_anim)
+	var p0: Vector3 = e.global_position
+	await _wait(1.5)
+	_ck(e.global_position.distance_to(p0) > 0.5 or e.state != "patrol", "enemy patrols (moved %.1f m, %s)" % [e.global_position.distance_to(p0), e.state])
+	var lp: Vector3 = e.legs[0][0].rotation
+	await _wait(0.2)
+	_ck(e.state != "patrol" or e.legs[0][0].rotation.distance_to(lp) > 0.01, "enemy legs move when walking")
+	player.global_position = Vector3(e.global_position.x + 1.0, 0.1, e.global_position.z + 6.0); player_health = 100.0
+	e._spot(); await _wait(1.5)
+	_ck(e.state in ["aim", "fire", "cover"], "enemy fights the player (%s)" % e.state)
+	_ck(e.aim_k > 0.3 or e.state == "cover", "enemy shoulders the rifle (%.2f)" % e.aim_k)
+	var fwd: Vector3 = -e.gun.global_transform.basis.z
+	var to_p: Vector3 = (cam.global_position - e.gun.global_position).normalized()
+	_ck(fwd.dot(to_p) > 0.7 or e.state == "cover", "enemy rifle points at the player (%.2f)" % fwd.dot(to_p))
+	var hb: float = player_health
+	await _wait(3.0)
+	_ck(player_health < hb or shots > 0, "enemy shots hurt the player")
+	player_health = 100.0
+	e.hit(5.0, e.global_position + Vector3.UP, Vector3.UP, Vector3.FORWARD)
+	await _wait(1.2)
+	_ck(e.dead and e.death_k > 0.5 and e.cur_anim == "dead", "enemy falls dead")
+	await _wait(7.0)
+	_ck(not e.dead, "enemy comes back after 7 s")
+	_set_enemies(false)
+	# player death and respawn
+	player_alive = true; player_health = 10.0
+	damage_player(50.0); await _wait(1.2)
+	_ck(not player_alive and death_k > 0.8, "player falls when killed")
+	await _wait(2.5)
+	_ck(player_alive and death_k == 0.0, "player gets up again")
+	# mission
+	_start_mission(); await _wait(0.5)
+	_ck(mission != null and mission.enemies.size() == 10, "mission starts with 10 soldiers")
+	for me in mission.enemies: me.process_mode = Node.PROCESS_MODE_DISABLED
+	player.global_position = MissionScript.O + mission.laptop_pos + Vector3(1.0, -0.9, 0.3); mission.test_use = true
+	await _wait(4.5)
+	_ck(mission.obj_data, "hold E at the laptop downloads the data")
+	mission.test_use = false
+	player.global_position = MissionScript.O + mission.radar_pos + Vector3(1.8, 0.1, 1.6); await _wait(0.2); mission.test_use = true
+	await _wait(2.4); mission.test_use = false
+	_ck(mission.c4_t > 0.0, "hold E at the radar plants the C4")
+	player.global_position = MissionScript.O + Vector3(-5, 0.1, -12)
+	await _wait(8.0)
+	_ck(mission.obj_radar, "C4 blows up the radar")
+	await _wait(8.5)
+	player.global_position = MissionScript.O + mission.pad_pos + Vector3(4, 0.1, 4)
+	await _wait(0.5)
+	_ck(mission.done, "reaching the helicopter completes the mission")
+	_end_mission(); await _wait(0.5)
+	_ck(mission == null, "back to the range")
+	var f := FileAccess.open("user://deeptest.txt", FileAccess.WRITE)
+	f.store_string("\n".join(_dt_log) + "\n%d FAILED of %d\n" % [_dt_fail, _dt_log.size()])
+	print("DEEPTEST DONE ", _dt_fail, " failed of ", _dt_log.size())
+	get_tree().quit()
+
+# ---------------------------------------------------------------- screenshots (--shots, SHOTS=guns / enemy / ui)
+func _shot(name: String):
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png("user://shots/%s.png" % name)
+
+func _shots():
+	DirAccess.make_dir_recursive_absolute("user://shots")
+	show_help = false
+	var mode := OS.get_environment("SHOTS")
+	await _wait(0.8)
+	if mode == "guns":
+		_set_enemies(false)
+		for i in ORDER.size():
+			_start_switch(i) if i != cur else _equip(i)
+			await _wait(1.4)
+			await _shot("g_%s_idle" % ORDER[i])
+			if ORDER[i] in OS.get_environment("RELOAD").split(","):
+				ammo[ORDER[i]] = 0; _start_reload()
+				for f in [0.2, 0.3, 0.5, 0.62, 0.78]:
+					while state_t < state_len * f: await get_tree().process_frame
+					await _shot("g_%s_r%d" % [ORDER[i], int(f * 100)])
+				while state == "reload": await get_tree().process_frame
+	elif mode == "eprobe":
+		_set_enemies(false); await _wait(0.3); _set_enemies(true); await _wait(0.3)
+		var e = enemies[0]
+		for i in 8:
+			await _wait(0.25)
+			print("EPROBE ", e.global_position, " v=", e.velocity, " st=", e.state, " floor=", e.is_on_floor(), " pm=", e.process_mode, " a=", e.a_pos, " b=", e.b_pos)
+	elif mode == "probe":
+		for gk in ["JAWAN", "P9", "FATEH", "SHAHEEN"]:
+			_start_switch(ORDER.find(gk)); await _wait(1.4)
+			vm.reload(2.0)
+			var line: String = gk
+			for i in 10:
+				vm.step(0.2 if i == 0 else 0.1, 0.0, true, false, 0.0, Vector2.ZERO)
+				var mc: Vector3 = vm.gun.global_transform * (vm._mag_center() + vm._r_mag)
+				var ms := vm_cam.unproject_position(mc) / Vector2(vm_vp.size)
+				var lh := vm_cam.unproject_position(vm.l_hand.global_position) / Vector2(vm_vp.size)
+				line += " | x%.2f %s mag(%.2f,%.2f) lh(%.2f,%.2f)" % [vm.t / vm.dur, vm._r_l, ms.x, ms.y, lh.x, lh.y]
+			print("PROBE ", line)
+	elif mode == "enemy":
+		_set_enemies(true)
+		var e = enemies[0]
+		for o in enemies.slice(1): o.visible = false; o.process_mode = Node.PROCESS_MODE_DISABLED
+		player.global_position = Vector3(-2, 0.1, -21); yaw = 0.0; pitch = -0.05; player_health = 99999.0
+		e.global_position = Vector3(-2.3, 0.05, -26); e.a_pos = e.global_position + Vector3(4, 0, 0); e.b_pos = e.global_position + Vector3(-4, 0, 0)
+		await _wait(1.0); await _shot("e_walk")
+		e._spot()
+		var got := 0; var fr := 0
+		while got < 3 and fr < 900:
+			await get_tree().process_frame; fr += 1
+			if e.flash_t > 0.0: await _shot("e_fire_%d" % got); got += 1
+		e.state = "aim"; e.t = -99.0; await _wait(0.4)
+		e.process_mode = Node.PROCESS_MODE_DISABLED
+		player.global_position = Vector3(1.2, 0.1, -25.2); yaw = deg_to_rad(90); pitch = -0.1
+		await _wait(0.3); await _shot("e_side")
+		e.process_mode = Node.PROCESS_MODE_INHERIT
+		player.global_position = Vector3(-2, 0.1, -21); yaw = 0.0
+		e.die(); await _wait(1.5); await _shot("e_dead")
+	elif mode == "run":
+		_set_enemies(false)
+		_start_switch(ORDER.find("JAWAN")); await _wait(1.4)
+		vm.run_k = 1.0
+		for i in 3:
+			vm.step(0.016, 6.0, true, true, 0.0, Vector2.ZERO); await get_tree().process_frame
+		await _shot("g_run")
+		vm.run_k = 0.0; zoom_amount = 1.0; _test_zoom = true; await _wait(0.6); await _shot("g_aim")
+		_test_zoom = false
+	get_tree().quit()

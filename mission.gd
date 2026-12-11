@@ -204,7 +204,7 @@ func build(m: Node):
 	main.hud.add_child(mhud); mhud.draw.connect(_draw_mhud)
 	banner_t = 5.0
 
-	main._play(main.snd_ui, "pickup", -4.0)
+	main._play(main.snd_ui, "objective", -4.0)
 
 func _b(size: Vector3, pos: Vector3, mat: Material, mat_name := "concrete") -> StaticBody3D:
 	return main._box(size, pos, mat, mat_name, self)
@@ -310,7 +310,7 @@ func _radar_boom():
 	obj_radar = true
 	var at := O + radar_pos + Vector3(0, 2.5, 0)
 	blast(at, 7.0)
-	main._play3d("explo_04_xl", at, 6.0)
+	main._play3d("explosion_big", at, 6.0)
 	if spin: spin.kill()
 	var tw := create_tween()
 	tw.tween_property(dish, "rotation_degrees:x", 80.0, 1.2).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
@@ -327,7 +327,7 @@ func _check_extract():
 	if obj_data and obj_radar:
 		markers["pad"].visible = true; smoke.emitting = true
 		main._msg("Go to the helicopter (back gate)", 3.0)
-		heli.visible = true; heli_snd.stream = main._loop_stream("helicopter_1"); heli_snd.play()
+		heli.visible = true; heli_snd.stream = main._loop_stream("helicopter"); heli_snd.play()
 		var tw := create_tween()
 		tw.tween_property(heli, "position", pad_pos + Vector3(0, 0.25, 0), 9.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 
@@ -344,7 +344,7 @@ func _process(delta: float):
 	if alarm:
 		alarm_t -= delta
 		if alarm_t <= 0.0 and not done:
-			alarm_t = 2.2; main._play3d("alarm_1", O + Vector3(0, 4, -20), -2.0)
+			alarm_t = 2.2; main._play3d("alarm", O + Vector3(0, 4, -20), -2.0)
 	# hold E to use
 	var using: bool = (Input.is_physical_key_pressed(KEY_E) and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED) or test_use or main.t_use
 	var prompt := ""
@@ -352,11 +352,11 @@ func _process(delta: float):
 		if not obj_data and p.distance_to(laptop_pos) < 2.2:
 			prompt = ("Hold USE" if main.touch_on else "Hold E") + " - download the data"
 			if using:
-				if use_t == 0.0: type_snd.stream = main._loop_stream("typecomp_loop"); type_snd.play()
+				if use_t == 0.0: type_snd.stream = main._loop_stream("typing_loop"); type_snd.play()
 				use_t += delta; prompt = "Downloading data... %d%%" % int(use_t / 4.0 * 100.0)
 				if use_t >= 4.0:
-					obj_data = true; use_t = 0.0; type_snd.stop(); main._play3d("typecomp_end", O + laptop_pos, 0.0)
-					main._play(main.snd_ui, "pickup", -2.0); main._msg("Data downloaded", 2.0)
+					obj_data = true; use_t = 0.0; type_snd.stop(); main._play3d("typing_end", O + laptop_pos, 0.0)
+					main._play(main.snd_ui, "objective", -2.0); main._msg("Data downloaded", 2.0)
 					markers["data"].visible = false; _check_extract()
 			elif use_t > 0.0:
 				use_t = 0.0; type_snd.stop()
@@ -366,7 +366,7 @@ func _process(delta: float):
 				use_t += delta; prompt = "Planting C4... %d%%" % int(use_t / 2.0 * 100.0)
 				if use_t >= 2.0:
 					use_t = 0.0; c4_t = 6.0; markers["radar"].text = "C4"
-					main._play(main.snd_ui, "camera_beep_l", 0.0); main._msg("C4 planted - get away! 6 seconds", 2.5)
+					main._play(main.snd_ui, "c4_plant", 0.0); main._msg("C4 planted - get away! 6 seconds", 2.5)
 			else:
 				use_t = 0.0
 		else:
@@ -375,7 +375,7 @@ func _process(delta: float):
 	if c4_t >= 0.0:
 		var before := c4_t
 		c4_t -= delta
-		if floor(before * 2.0) != floor(c4_t * 2.0): main._play3d("camera_beep", O + radar_pos + Vector3(0, 0.6, 0), 4.0)
+		if floor(before * 2.0) != floor(c4_t * 2.0): main._play3d("c4_beep", O + radar_pos + Vector3(0, 0.6, 0), 4.0)
 		prompt = "C4: %.1f" % maxf(c4_t, 0.0)
 		if c4_t <= 0.0:
 			c4_t = -1.0; markers["radar"].visible = false; _radar_boom()
@@ -404,7 +404,7 @@ func _finish():
 	if main.ui:
 		main.ui.add_xp(250)
 		main.ui.mission_stars(3 if not alarm else (2 if main.player_health > 50.0 else 1))
-	main._play(main.snd_ui, "pickup", 0.0)
+	main._play(main.snd_ui, "objective", 0.0)
 	var shots: int = main.shots - shots0; var hits: int = main.hits - hits0
 	var acc := 0 if shots == 0 else int(100.0 * hits / shots)
 	var k: int = main.kills - kills0

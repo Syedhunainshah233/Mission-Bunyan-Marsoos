@@ -269,7 +269,7 @@ func _gui_input(e: InputEvent):
 			var id := pressed_id; pressed_id = ""
 			for h in hit:
 				if h[2] == id and (h[0] as Rect2).has_point(e.position):
-					main._play(main.snd_ui, "mapcomp_01", -4.0)
+					main._play(main.snd_ui, "ui_click", -4.0)
 					(h[1] as Callable).call(); break
 		accept_event()
 

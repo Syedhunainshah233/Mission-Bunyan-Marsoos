@@ -9,6 +9,7 @@ const DEFAULTS := {
 	"touch_mode": "auto", "touch_size": 1.0, "touch_opacity": 0.5,
 }
 const CFG := "user://settings.cfg"
+const SITE := "https://syedhunainshah233.github.io/Mission-Bunyan-Marsoos/"
 
 var main: Node
 var st := {}
@@ -98,7 +99,7 @@ func _clear():
 	for c in box.get_children(): c.queue_free()
 
 func _button(text: String, cb: Callable) -> Button:
-	var b := Button.new(); b.text = text; b.pressed.connect(func(): main._play(main.snd_ui, "mapcomp_01", -4.0); cb.call())
+	var b := Button.new(); b.text = text; b.pressed.connect(func(): main._play(main.snd_ui, "ui_click", -4.0); cb.call())
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; box.add_child(b); return b
 
 func _show(p: String):
@@ -210,6 +211,11 @@ func open_settings(from: String):
 	_check("Shadows", "shadows")
 	if not OS.has_feature("mobile"): _check("Full screen", "fullscreen")
 	_check("Show FPS", "show_fps")
+	_section("ABOUT")
+	var ab := Label.new(); ab.text = "Mission Bunyan Marsoos 1.0 - developed by syedtechdeveloper\nsyedhunainshah120@gmail.com"; ab.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	box.add_child(ab)
+	_button("PRIVACY POLICY", func(): OS.shell_open(SITE + "privacy-policy.html"))
+	_button("TERMS OF USE", func(): OS.shell_open(SITE + "terms.html"))
 	_button("RESET TO DEFAULT", func(): st = DEFAULTS.duplicate(); _changed(); open_settings(back_to))
 	_button("BACK", _back)
 

@@ -123,7 +123,7 @@ func _press(b: Dictionary, idx: int):
 	match id:
 		"fire": main.t_fire = true; fire_id = idx
 		"aim":
-			if main.ORDER[main.cur] == "DRAGUNOV": main.toggle_scope()
+			if main.ORDER[main.cur] == main.SCOPE_GUN: main.toggle_scope()
 			else: main.t_aim = not main.t_aim
 		"jump": main.t_jump = true
 		"reload": main._start_reload()

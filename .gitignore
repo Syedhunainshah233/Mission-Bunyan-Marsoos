@@ -1,6 +1,7 @@
 .godot/
 App/
 build/
+android/
 _dev/
 _signing_key/
 *.pem
@@ -9,5 +10,3 @@ _signing_key/
 *.apk
 *.aab
 *.exe
-models/
-sounds/

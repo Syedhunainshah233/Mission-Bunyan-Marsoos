@@ -1,0 +1,58 @@
+MISSION BUNYAN MARSOOS - SOUND FILES
+=====================================
+Put your own .wav (or .ogg) files in this folder with the names below. The game finds them by name.
+Any file that is missing is simply silent, so you can add them one by one.
+Use sounds you made yourself or have the rights to use (for example your own recordings,
+or sounds with a free licence such as CC0).
+
+Guns - one shot each (the game plays it for every bullet)
+  shot_p9        P-9 Pistol
+  shot_sher50    Sher .50
+  shot_shaheen   Shaheen SMG
+  shot_khamosh   Khamosh SD (silenced)
+  shot_jawan     Jawan AR
+  shot_fateh     Fateh BR
+  shot_toofan    Toofan LMG
+  shot_ghazi     Ghazi 12G shotgun
+  shot_nishana   Nishana SR sniper
+  shot_garaj     Garaj RL rocket launch
+
+Reload and handling
+  mag_out        magazine comes out
+  mag_in         magazine goes in
+  bolt           charging handle / bolt pulled
+  slide          pistol slide released
+  shell_in       shotgun shell pushed in
+  pump           shotgun pump
+  rocket_load    rocket put in the launcher
+  dry_fire       trigger click with an empty gun
+  gun_switch     changing guns
+  scope_on       sniper scope up
+  scope_zoom     scope zoom click
+
+Hits and explosions
+  impact_concrete_1, impact_concrete_2
+  impact_metal_1, impact_metal_2
+  impact_wood_1, impact_wood_2
+  impact_glass_1, impact_glass_2
+  explosion      rocket / barrel explosion
+  explosion_big  radar explosion in the mission
+
+Soldiers and player
+  enemy_spot_1, enemy_spot_2, enemy_spot_3     enemy sees you (a shout)
+  enemy_hit_1, enemy_hit_2, enemy_hit_3        enemy is hit
+  enemy_death_1, enemy_death_2, enemy_death_3  enemy dies
+  bodyfall       a body hitting the ground
+  player_hit_1 .. player_hit_4                 you are hit
+  player_death   you die
+
+Mission and menus
+  alarm          base alarm
+  c4_plant       C4 planted
+  c4_beep        C4 timer beep
+  typing_loop    downloading the data (loops)
+  typing_end     download finished
+  helicopter     helicopter (loops)
+  objective      objective done
+  wind           background wind (loops)
+  ui_click       menu button
